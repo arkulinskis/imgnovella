@@ -247,7 +247,7 @@
   /* ---------------------------------------------------------------- package & sell */
   ED.exportGame = function (ctx) {
     // ctx: {story, data, images, limits, me}
-    var st = ctx.story, pro = ctx.limits.plan === 'pro', year = new Date().getFullYear();
+    var st = ctx.story, pro = ctx.limits.plan === 'pro' || !!ctx.clean, year = new Date().getFullYear();
     var items = NVT.lint(ctx.data, ctx.images, ctx.sounds), errors = items.filter(function (i) { return i.lvl === 'error'; });
     var portrait = (ctx.data.settings || {}).orientation !== 'landscape';
     var m = UI.modal('<h2>' + UI.icon('download') + ' Package &amp; sell</h2>' +
@@ -1183,7 +1183,15 @@
         }
         case 'route-open': goTab('write', sid); break;
         case 'cov-clear': NVT.covClear(S.story.slug); drawTab(); UI.toast('Coverage cleared'); break;
-        case 'export': ED.exportGame({ story: S.story, data: D, images: S.images, sounds: S.sounds, limits: S.limits, me: ctx.me }); break;
+        case 'export': {
+          // lifetime access (client_code/nv.py _lifetime_export): "no" = locked, "clean" = owner may drop the credit
+          var lt = window.NVK && NVK.host.lifetime_export;
+          Promise.resolve(lt ? lt() : 'brand').then(function (v) {
+            if (v === 'no') return;
+            ED.exportGame({ story: S.story, data: D, images: S.images, sounds: S.sounds, limits: S.limits, me: ctx.me, clean: v === 'clean' });
+          });
+          break;
+        }
         case 'publish':
           save().then(function () {
             ED.publish({ story: S.story, data: D, images: S.images, sounds: S.sounds, onDone: function (st) { S.story = st; S.story.changes = false; drawStatus(); if (tab === 'settings') drawTab(); },

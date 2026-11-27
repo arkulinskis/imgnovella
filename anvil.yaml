@@ -178,6 +178,63 @@ db_schema:
     indexes: []
     server: full
     title: Images
+  lifetime_purchases:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: user
+      target: users
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 220
+      name: email
+      type: string
+    - admin_ui:
+        order: 2
+        width: 110
+      name: status
+      type: string
+    - admin_ui:
+        order: 3
+        width: 90
+      name: amount
+      type: number
+    - admin_ui:
+        order: 4
+        width: 70
+      name: currency
+      type: string
+    - admin_ui:
+        order: 5
+        width: 200
+      name: session
+      type: string
+    - admin_ui:
+        order: 6
+        width: 200
+      name: payment_intent
+      type: string
+    - admin_ui:
+        order: 7
+        width: 180
+      name: created
+      type: datetime
+    - admin_ui:
+        order: 8
+        width: 180
+      name: updated
+      type: datetime
+    - admin_ui:
+        order: 9
+        width: 220
+      name: note
+      type: string
+    indexes: []
+    server: full
+    title: Lifetime purchases
   likes:
     client: none
     columns:
@@ -586,7 +643,7 @@ native_deps:
     <script src="_/theme/nv-kit.js?v=bdc572dff4"></script>
     <script src="_/theme/nv-runtime.js?v=4d53048567"></script>
     <script src="_/theme/nv-tools.js?v=c2680c6079"></script>
-    <script src="_/theme/nv-editor.js?v=e454945c49"></script>
+    <script src="_/theme/nv-editor.js?v=a3f2614f5e"></script>
 package_name: ImgNovella
 runtime_options:
   client_version: '3'

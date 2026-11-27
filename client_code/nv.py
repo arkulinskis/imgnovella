@@ -95,6 +95,17 @@ def _go(target_hash):
     router.show()
 
 
+def _lifetime_export():
+    """Package & sell asks first (lifetime access, off until a Stripe key is set): "no" = locked (the offer was shown),
+    "clean" = lifetime owner while the gate is on (may hide the ImgNovella credit), "brand" = as before."""
+    from . import lifetime
+    if (state.me() or {}).get("plan") == "pro":  # Pro (granted by an admin) keeps Package & sell as before
+        return "brand"
+    if not lifetime.gate("Standalone export"):
+        return "no"
+    return "clean" if lifetime.gate_on() else "brand"
+
+
 def set_me(me):
     window.UI.me = js_value(me) if me else None
 
@@ -107,7 +118,7 @@ def setup():
         print("api origin: %r" % e)
     window.IMG_API = api_origin()  # NVT.img reads it
     host = window.NVK.host
-    for name, fn in (("toast", _toast), ("confirm", _confirm), ("go", _go)):
+    for name, fn in (("toast", _toast), ("confirm", _confirm), ("go", _go), ("lifetime_export", _lifetime_export)):
         host[name] = fn
 
 

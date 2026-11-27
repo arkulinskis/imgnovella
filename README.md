@@ -66,6 +66,20 @@ feedback form, Privacy & Terms (`#legal`).
 - **Overview** counts; **Feedback inbox** (incl. Pro requests) with notes; **Novels** (feature on Discover, take down);
   **Reports** (dismiss, or take the novel down); **Users** (Pro plan, admin, active); **Demo data** (3 creators, 10 novels that use all 10 mini-games, including *Lantern Night, Again*: a long time-loop mystery with 52 scenes, 7 loops, every mini-game and 6 endings).
 
+## Lifetime access ($34)
+
+Off until the App Secret `stripe_secret_key` is set: until then everything works as before, with no prices or locks.
+Setup: `APP_MAKER/money/lifetime/STRIPE_SETUP.md`. Code: `server_code/Lifetime.py` + `lifetime_config.py`,
+`client_code/lifetime.py`, `Dialogs/LifetimeOffer` + `LifetimeSales` (Admin -> Overview -> "Lifetime sales ($34)").
+
+- **Free:** make visual novels and publish them on the web.
+- **Paid (once):** Package & sell (the itch.io-ready .zip / single .html game and the selling guide), and the choice to
+  turn off the "Made with ImgNovella" credit in those exports. Pro accounts (switched on by an admin) keep Package & sell.
+  Code: the editor's `export` action asks `NVK.host.lifetime_export` (`client_code/nv.py _lifetime_export`).
+  The export is built in the browser, so there is no server check.
+- Buy: Profile -> "Lifetime access" (shown only when the gate is on).
+
+
 ## Setting it up in Anvil (once)
 
 1. In the Anvil editor: **Create app → Clone from GitHub**, and paste `https://github.com/arkulinskis/imgnovella`.
