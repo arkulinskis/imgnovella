@@ -57,7 +57,7 @@ SEO = {
    "Yes. Published novels play in the browser, and saves live in the reader's browser."
   ]
  ],
- "site": "https://imgnovella.anvil.app",
+ "site": "https://imgnovella.arvifun.com",
  "updated": "2026-11-16",
  "icon": "icon-512.png",
  "colors": {

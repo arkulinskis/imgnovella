@@ -1132,7 +1132,7 @@ function NovellaRuntime() {
         (Object.keys(P.scenes).length ? '<button type="button" data-act="flow">Story map</button>' : '') +
         '<button type="button" data-act="settings">Settings</button>' +
         (S.credits ? '<button type="button" data-act="credits">Credits</button>' : '') +
-        '</div>' + (opts.branding ? '<a class="nvp-brand" href="https://imgnovella.anvil.app" target="_blank" rel="noopener">Made with ImgNovella</a>' : '') + '</div>', 'title');
+        '</div>' + (opts.branding ? '<a class="nvp-brand" href="https://imgnovella.arvifun.com" target="_blank" rel="noopener">Made with ImgNovella</a>' : '') + '</div>', 'title');
     }
     function firstBg() {
       var s0 = scenes[story.start];

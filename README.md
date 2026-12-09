@@ -6,7 +6,7 @@ for anyone to play in the browser, or download them as standalone HTML games to 
 Built on [Anvil](https://anvil.works).
 
 - **App repo:** github.com/arkulinskis/imgnovella (branch `master`). Anvil pulls `master`.
-- **Live:** https://imgnovella.anvil.app
+- **Live:** https://imgnovella.arvifun.com
 
 ## What it does
 

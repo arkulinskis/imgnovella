@@ -6,7 +6,7 @@
 around them with an offset instead of whole files.
 
 **What it is:** Make visual novels in your browser: scenes, characters, branching choices and multiple endings. Share a link or export a playable HTML game to sell. No scripting.
-**Live:** https://imgnovella.anvil.app · **Repo:** github.com/arkulinskis/imgnovella · **Layout:** native Anvil Forms · **Deploy:** master
+**Live:** https://imgnovella.arvifun.com · **Repo:** github.com/arkulinskis/imgnovella · **Layout:** native Anvil Forms · **Deploy:** master
 **Guide** (workflow, design rules, product knowledge): `imgnovella/.claude/skills/imgnovella/SKILL.md`
 
 ## How to change it
