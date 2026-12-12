@@ -517,9 +517,10 @@ db_schema:
     server: full
     title: Users
 metadata:
-  description: "Make visual novels in your browser: scenes, characters, branching choices and multiple endings. Share a link or export a playable HTML game to sell. No scripting."
-  logo_img: "asset:icon-512.png"
-  title: "ImgNovella: make visual novels online, no coding"
+  description: 'Make visual novels in your browser: scenes, characters, branching choices and multiple endings. Share a link
+    or export a playable HTML game to sell. No scripting.'
+  logo_img: asset:icon-512.png
+  title: 'ImgNovella: make visual novels online, no coding'
 name: ImgNovella
 native_deps:
   head_html: |
@@ -583,9 +584,9 @@ native_deps:
     <link rel="stylesheet" href="_/theme/app.css?v=a7ee7e05c8">
     <script src="_/theme/app-kit.js?v=7f0b8a1181"></script>
     <script src="_/theme/nv-kit.js?v=bdc572dff4"></script>
-    <script src="_/theme/nv-runtime.js?v=4d53048567"></script>
+    <script src="_/theme/nv-runtime.js?v=6e8891c534"></script>
     <script src="_/theme/nv-tools.js?v=c2680c6079"></script>
-    <script src="_/theme/nv-editor.js?v=e454945c49"></script>
+    <script src="_/theme/nv-editor.js?v=ef57375849"></script>
 package_name: ImgNovella
 runtime_options:
   client_version: '3'

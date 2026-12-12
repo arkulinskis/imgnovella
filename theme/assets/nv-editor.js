@@ -1113,7 +1113,7 @@
       if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z' || e.key === 'y') && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !document.querySelector('.pt')) {
         e.preventDefault(); doUndo(e.key === 'y' || e.shiftKey);
       }
-      if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save().then(function () { UI.toast('Saved', 'ok'); }); }
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save().then(function () { if (!dirty && !saving) UI.toast('Saved', 'ok'); }); }
     }
     document.addEventListener('keydown', onKey);
     view.addEventListener('dragover', function (e) { var d = e.target.closest('[data-drop]'); if (d) { e.preventDefault(); d.classList.add('over'); } });

@@ -227,7 +227,8 @@ def choice_counts(r):
     """stories.choice_counts (added 2026-11-20), guarded so the app works before the schema change is accepted."""
     try:
         return dict(r["choice_counts"] or {})
-    except Exception:
+    except Exception as e:  # column not created yet; log so a real read error is traceable
+        print("choice_counts: %r" % (e,))
         return {}
 
 
