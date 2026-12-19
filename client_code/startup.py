@@ -7,7 +7,7 @@ from . import session_guard
 
 session_guard.start()  # an expired server session reloads quietly instead of "Session expired, refresh now"
 
-LEGAL_THEME = {"accent": "#cc1f63"}  # colours for the Privacy & Terms page (match --c-brand-text in app.css)
+LEGAL_THEME = {"accent": "#5B4BD6", "accentDark": "#9B8CFF"}  # colours for the Privacy & Terms page (match --c-brand-text in app.css)
 
 legal.setup(LEGAL_THEME)
 nv.setup()  # the engines' server bridge and picture address (client_code/nv.py)
