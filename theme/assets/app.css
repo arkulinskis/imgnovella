@@ -1204,3 +1204,42 @@ body { background-image: var(--aurora) !important; background-attachment: fixed 
   .ui-card, .ui-item, .ui-empty { background: var(--c-surface); }
 }
 :is(.anvil-role-au-title, .anvil-role-page-title, .anvil-role-sec-title, .anvil-role-card-title, .anvil-role-bk-title, .anvil-role-pf-title, .anvil-role-stat-num) { font-weight: 600; letter-spacing: -.025em; }
+
+/* ---------------------------------------------------------------- Claude: dialog (Dialogs/ClaudeKit), #claude page, studio badge */
+.tpl.tpl-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 720px) { .tpl.tpl-4 { grid-template-columns: 1fr; } }
+.ck { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.anvil-role-muted { color: var(--c-muted); }
+.ck-step { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 10px; padding: 14px; border: 1px solid var(--c-line); border-radius: 16px; }
+.ck-step h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.05rem; }
+.ck-n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c-brand-soft); color: var(--c-brand); font-weight: 800; font-size: .9rem; }
+.ck-result { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--c-brand-soft); }
+.anvil-role-ck-lines { white-space: pre-line; font-size: .92rem; overflow-wrap: anywhere; }
+.anvil-role-ck-probs { color: var(--c-muted); }
+.ck-foot { justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.ck-foot a { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.sd-claude-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-weight: 700; }
+.anvil-role-sd-claude { color: var(--c-muted); min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.cl { display: grid; gap: 18px; }
+.cl-lead { font-size: 1.05rem; margin: 0; }
+.cl-ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cl-ways h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 1rem; }
+.cl-ways p { margin: 0; }
+.cl-on { border-color: color-mix(in srgb, var(--c-brand) 55%, transparent); }
+.cl-h { margin: 0; font-size: 1.25rem; }
+.cl-steps { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+.cl-make { display: grid; gap: 10px; justify-items: start; }
+.cl-make .ui-field { width: 100%; }
+.cl-new { display: grid; gap: 12px; padding: 14px; border-radius: 14px; background: var(--c-brand-soft); }
+.cl-new h3 { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 1rem; }
+.cl-snip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; }
+.cl-snip-h { grid-column: 1 / -1; font-size: .85rem; font-weight: 700; color: var(--c-muted); }
+.anvil-role-cl-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82rem; overflow-wrap: anywhere;
+  padding: 8px 10px; border-radius: 10px; background: var(--c-surface); border: 1px solid var(--c-line); user-select: all; }
+.anvil-role-cl-pre { white-space: pre-wrap; user-select: text; }
+.cl-key { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--c-line); }
+.cl-key-main { display: grid; gap: 2px; min-width: 0; }
+.cl-dev summary { cursor: pointer; font-weight: 700; }
+.cl-dev[open] summary { margin-bottom: 10px; }
+@media (max-width: 720px) { .cl-ways { grid-template-columns: 1fr; } .cl-key { grid-template-columns: minmax(0, 1fr) auto; } .cl-key .anvil-role-badge { display: none; } }

@@ -1,0 +1,35 @@
+<div class="ui nv-dialog ck">
+  <h2 class="dlg-h"><i class="ic ic-wand"></i> Rewrite with your Claude</h2>
+  <anvil-component type="Label" name="lead" prop:role='["muted"]'></anvil-component>
+  <section class="ck-step">
+    <h3><span class="ck-n">1</span> Give the story to your Claude</h3>
+    <p class="muted small">Your whole novel as a readable script, plus the rules Claude needs to keep it playable.</p>
+    <div class="ui-row">
+      <anvil-component type="Button" name="copy_button" prop:text="Copy for Claude" prop:role='["btn", "btn-primary", "ic-copy"]'></anvil-component>
+      <anvil-component type="Button" name="download_button" prop:text="Download for Claude (.zip)" prop:role='["btn", "ic-download"]'></anvil-component>
+    </div>
+    <p class="ui-hint"><b>Copy</b>: paste it into a Claude chat and replace the request line with what you want. <b>Download</b>: open the folder with Claude Code, or upload its files to a chat. Either way, ask for the whole new story.novella back.</p>
+  </section>
+  <section class="ck-step">
+    <h3><span class="ck-n">2</span> Bring Claude's version back</h3>
+    <div class="ui-row">
+      <anvil-component type="FileLoader" name="file_loader" prop:text="Upload story.novella or the zip" prop:role='["btn", "ic-upload"]' prop:file_types=".novella,.txt,.zip,.md"></anvil-component>
+    </div>
+    <anvil-component type="TextArea" name="script_box" prop:placeholder="…or paste Claude's whole story.novella here (it starts with lines like !story start=… and == s_start &quot;Opening&quot;)" prop:height="150"></anvil-component>
+    <div class="ui-row">
+      <anvil-component type="Button" name="check_button" prop:text="Check it" prop:role='["btn", "ic-shield"]'></anvil-component>
+      <anvil-component type="Button" name="import_button" prop:text="Make a new draft" prop:role='["btn", "btn-primary", "ic-sparkle"]'></anvil-component>
+    </div>
+    <div class="ck-result" anvil:name="result_box">
+      <anvil-component type="Label" name="result_title" prop:role='["strong"]'></anvil-component>
+      <anvil-component type="Label" name="result_text" prop:role='["ck-lines"]'></anvil-component>
+      <anvil-component type="Label" name="problems_text" prop:role='["ck-lines", "ck-probs"]'></anvil-component>
+      <anvil-component type="Button" name="open_button" prop:text="Open the new draft" prop:role='["btn", "btn-primary", "ic-edit"]'></anvil-component>
+    </div>
+    <p class="ui-hint">It always becomes a <b>new draft</b> next to your original, with your pictures and sounds. Your novel itself is never changed.</p>
+  </section>
+  <div class="ui-row ck-foot">
+    <a href="#claude" anvil:name="connect_link" anvil:on-dom:click="self.connect_click"><i class="ic ic-link"></i>Skip the copying: connect your Claude directly</a>
+    <anvil-component type="Button" name="close_button" prop:text="Close" prop:role='["btn", "btn-ghost"]'></anvil-component>
+  </div>
+</div>

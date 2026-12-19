@@ -431,6 +431,7 @@
         '<div class="ed-acts"><button class="ui-btn ghost icon" data-a="undo" title="Undo (Ctrl+Z)" aria-label="Undo">' + UI.icon('undo') + '</button>' +
         '<button class="ui-btn" data-a="check">' + UI.icon('shield') + '<span class="lbl">Check</span><span data-checkn></span></button>' +
         '<button class="ui-btn" data-a="play">' + UI.icon('play') + '<span class="lbl">Playtest</span></button>' +
+        '<button class="ui-btn" data-a="claude" title="Rewrite this novel with your own Claude">' + UI.icon('wand') + '<span class="lbl">Claude</span></button>' +
         '<button class="ui-btn" data-a="export">' + UI.icon('download') + '<span class="lbl">Package &amp; sell</span></button>' +
         '<button class="ui-btn primary" data-a="publish">' + UI.icon('globe') + 'Publish</button></div></div>' +
         '<nav class="ui-tabs ed-tabs">' + TABS.map(function (t) {
@@ -1183,6 +1184,9 @@
         }
         case 'route-open': goTab('write', sid); break;
         case 'cov-clear': NVT.covClear(S.story.slug); drawTab(); UI.toast('Coverage cleared'); break;
+        case 'claude':  /* the dialog lives in Python (Dialogs/ClaudeKit): save first so Claude gets the latest version */
+          save().then(function () { if (NVK.host.claude) NVK.host.claude(JSON.stringify({ id: S.story.id, title: S.story.title })); });
+          break;
         case 'export': ED.exportGame({ story: S.story, data: D, images: S.images, sounds: S.sounds, limits: S.limits, me: ctx.me }); break;
         case 'publish':
           save().then(function () {

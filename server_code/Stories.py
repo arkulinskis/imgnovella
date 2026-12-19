@@ -232,6 +232,16 @@ def choice_counts(r):
         return {}
 
 
+def claude_info(r):
+    """stories.claude (added 2026-12-19: how Claude made this draft), guarded like choice_counts so the studio keeps
+    working until the schema change is accepted."""
+    try:
+        return dict(r["claude"]) if r["claude"] else None
+    except Exception as e:  # column not created yet; log so a real read error is traceable
+        print("claude_info: %r" % (e,))
+        return None
+
+
 def first_bg(data):
     for s in (data or {}).get("scenes") or []:
         for st in s.get("steps") or []:
@@ -251,7 +261,8 @@ def card(r, me=None):
             "plays": int(r["plays"] or 0), "likes": int(r["likes"] or 0), "stats": st, "status": r["status"] or "draft",
             "orientation": ((data.get("settings") or {}).get("orientation")) or "portrait",
             "published_at": C.iso(r["published_at"]), "updated": C.iso(r["updated"]), "featured": bool(r["featured"]),
-            "hidden": bool(r["hidden"]), "demo": bool(r["is_demo"]), "mine": me is not None and owner == me}
+            "hidden": bool(r["hidden"]), "demo": bool(r["is_demo"]), "mine": me is not None and owner == me,
+            "claude": claude_info(r) if me is not None and owner == me else None}
 
 
 def blank_story():
@@ -449,17 +460,24 @@ def duplicate_story(story_id):
     lim = C.limits(me)
     if len(app_tables.stories.search(owner=me)) >= lim["novels"]:
         return C.fail("You have %d novels, the most on the %s plan." % (lim["novels"], lim["label"]))
+    return C.ok(story=card(copy_story(r, me, C.text("Copy of " + r["title"], 80)), me))
+
+
+def copy_story(r, me, title, data=None):
+    """A new draft novel owned by `me` with r's details, pictures and sounds (each copied file gets its own key, and
+    the copy's story points at the new keys). data: the story for the copy (default: r's own), written against r's
+    file keys. The caller checks the plan's novel limit."""
     import json
     now = C.now()
-    text, cover = json.dumps(r["data"] or blank_story()), r["cover"] or ""
+    text, cover = json.dumps(data if isinstance(data, dict) else (r["data"] or blank_story())), r["cover"] or ""
     imgs = list(app_tables.images.search(story=r))
     snds = list(app_tables.sounds.search(story=r))
     keys = {}
-    for f in imgs + snds:  # each copied file gets its own key, and the copy's story points at the new keys
+    for f in imgs + snds:
         keys[f["key"]] = f["key"][0] + secrets.token_hex(12)
         text = text.replace('"%s"' % f["key"], '"%s"' % keys[f["key"]])
     data = json.loads(text)
-    copy = app_tables.stories.add_row(owner=me, slug=new_slug(), title=C.text("Copy of " + r["title"], 80), blurb=r["blurb"],
+    copy = app_tables.stories.add_row(owner=me, slug=new_slug(), title=title, blurb=r["blurb"],
                                       genre=r["genre"], tags=r["tags"] or [], rating=r["rating"], cover=keys.get(cover, cover), data=data,
                                       published=None, status="draft", stats=story_stats(data), plays=0, likes=0, ending_counts={},
                                       featured=False, hidden=False, created=now, updated=now, published_at=None, is_demo=False)
@@ -470,7 +488,7 @@ def duplicate_story(story_id):
     for snd in snds:
         app_tables.sounds.add_row(owner=me, story=copy, key=keys[snd["key"]], name=snd["name"], kind=snd["kind"], media=snd["media"],
                                   seconds=snd["seconds"], bytes=snd["bytes"], created=now, is_demo=False)
-    return C.ok(story=card(copy, me))
+    return copy
 
 
 def delete_story_rows(r):

@@ -473,6 +473,160 @@ probe = {"start": "a", "chars": [{"id": "m", "name": "M", "poses": [{"name": "n"
     {"id": "c", "steps": [{"t": "say", "who": "m", "text": "where am I"}], "choices": [], "next": None}]}
 assert off_stage(probe) == {("a", 1, "m"), ("c", 1, "m")}, off_stage(probe)
 
+# ---------------------------------------------------------------------------------- Claude: story scripts, import, API keys, MCP
+NS = M["NovellaScript"]
+assert M["NovellaToolSource"].SOURCE == (PROJECT / "server_code" / "NovellaScript.py").read_bytes().decode("utf-8").replace("\r\n", "\n"), \
+    "novella.py in the Claude zip is stale: run python -I tools/novella_tool.py"
+
+
+def _plain_story(d):
+    d = json.loads(json.dumps(d))
+    for x in d["scenes"]:
+        x["steps"] = [{k: v for k, v in stp.items() if k != "k" and v not in (None, "", [])} for stp in x["steps"]]
+    return d
+
+
+for d in M["DemoStories"].DEMO:  # every demo novel survives script -> story unchanged, and passes the checker
+    orig = M["Stories"].clean_story(d[7]())
+    back, meta, errs = NS.parse(NS.to_script(orig, {"title": d[1], "tags": ["cozy", "two words"]}))
+    assert not errs, (d[1], errs[:3])
+    assert meta["title"] == d[1] and meta["tags"] == ["cozy", "two words"]
+    assert _plain_story(M["Stories"].clean_story(back)) == _plain_story(orig), (d[1], "script round trip changed the story")
+    assert not [x for x in NS.check(orig) if x["lvl"] == "error"], (d[1], NS.check(orig)[:3])
+# the parser and checker catch what Claude might get wrong
+_, _, errs = NS.parse('== s1 "One"\nmira: hi\n* Go -> s2\n@dance\n!nope\n')
+assert len(errs) == 3 and errs[0].startswith("line 3") and "@dance" in errs[1] and "!nope" in errs[2], errs
+bad_story = NS.parse('!story start=s1\n!var name=t type=number init=0\n== s1 "One"\nghost: boo\n[if t = 2] > x\n'
+                     '* "Go" -> s9 set="nope + 1"\n== s2 "Two"\n> stuck\n')[0]
+msgs = " | ".join(x["msg"] for x in NS.check(M["Stories"].clean_story(bad_story)))
+for want in ("ghost is not a !char", "use ==", "s9, which is not a scene", "changes nope", "dead end", "can't be reached", "No ending"):
+    assert want in msgs, (want, msgs)
+summ = NS.summarize(M["Stories"].clean_story(M["DemoStories"].cherry()), M["Stories"].clean_story(bad_story))
+assert summ["added"] == 2 and summ["removed"] > 0 and summ["lines"], summ
+
+as_user(None)
+assert denied("claude_copy_text", "x") and denied("claude_import", "x") and denied("list_api_keys") and denied("create_api_key", "k")
+as_user(ana)
+for r in list(T.stories.search(owner=ana)):
+    M["Stories"].delete_story_rows(r)
+base = ok(call("create_story", "Petal Days", "starter"))["story"]
+img = T.images.add_row(owner=ana, story=C_ROW(base["id"]), key="i" + "ab" * 12, name="My park", kind="bg", media=None, width=4, height=4,
+                       bytes=10, created=now, is_demo=False)
+row = C_ROW(base["id"])
+d0 = dict(row["data"])
+d0["scenes"][0]["steps"].insert(0, {"t": "bg", "img": img["key"]})
+row["data"] = M["Stories"].clean_story(d0)
+cp = ok(call("claude_copy_text", base["id"]))
+assert "MY STORY" in cp["text"] and "== " in cp["text"] and "picture " + img["key"] in cp["text"] and "!meta title=" in cp["text"]
+z = ok(anvil.server.call("claude_download", base["id"]))["file"]  # a Media reply (not JSON, which is fine for files)
+import io, zipfile  # noqa: E402
+with zipfile.ZipFile(io.BytesIO(z.get_bytes())) as zf:
+    names = sorted(zf.namelist())
+    assert [n.split("/")[-1] for n in names] == ["CLAUDE.md", "novella.py", "story.novella"], names
+    script = zf.read([n for n in names if n.endswith("story.novella")][0]).decode("utf-8")
+    assert zf.read([n for n in names if n.endswith("novella.py")][0]).decode("utf-8") == M["NovellaToolSource"].SOURCE
+assert ok(call("claude_read_file", anvil.BlobMedia("application/zip", z.get_bytes(), name="x.zip")))["text"] == script
+assert ok(call("claude_read_file", anvil.BlobMedia("text/plain", script.encode("utf-8"), name="story.novella")))["text"] == script
+bad(call("claude_read_file", anvil.BlobMedia("application/octet-stream", b"\xff\xfe\x00bad", name="x.bin")))
+bad(call("claude_read_file", None))
+# Claude's version: a new draft with the pictures, the original untouched
+rewrite = script.replace("!meta title=", '!meta genre=Horror title=') + '\n== s_extra "The cellar"\n> It is cold down here.\n!ending kind=secret title="Below"\n'
+chk = ok(call("claude_check", rewrite, base["id"]))
+assert chk["valid"] and any("New scenes (1)" in x for x in chk["summary"]["lines"]), chk
+assert not ok(call("claude_check", "== s1\nnope nope", base["id"]))["valid"]
+before_data = json.dumps(C_ROW(base["id"])["data"], sort_keys=True)
+imp = ok(call("claude_import", rewrite, base["id"], "file"))
+assert imp["mode"] == "new" and imp["story"]["id"] != base["id"] and imp["story"]["claude"]["from_title"] == "Petal Days"
+assert imp["story"]["claude"]["via"] == "file" and imp["story"]["genre"] == "Horror" and imp["story"]["status"] == "draft"
+assert json.dumps(C_ROW(base["id"])["data"], sort_keys=True) == before_data, "the original is never changed"
+new_row = C_ROW(imp["story"]["id"])
+new_img = T.images.get(story=new_row)
+assert new_img is not None and new_img["key"] != img["key"] and new_img["key"] in json.dumps(new_row["data"]) and img["key"] not in json.dumps(new_row["data"])
+assert any(x["id"] == "s_extra" for x in new_row["data"]["scenes"])
+assert call("studio_home")["stories"][0]["claude"] is not None
+r = bad(call("claude_import", "== s1 \"A\"\nmira hi there\n", base["id"]))
+assert r["errors"] and "line 2" in r["errors"][0]
+bad(call("claude_import", rewrite, M["Stories"].copy_story(C_ROW(base["id"]), bob, "Bob's").get_id()), "someone else's novel")
+fresh = ok(call("claude_import", '!meta title="From scratch"\n== s1 "Start"\n> Hello.\n!ending kind=good title="Done"\n'))
+assert fresh["story"]["title"] == "From scratch" and fresh["story"]["claude"]["from"] is None
+for r in list(T.stories.search(owner=ana)):
+    if r.get_id() != base["id"]:
+        M["Stories"].delete_story_rows(r)
+
+# API keys
+bad(call("create_api_key", " "))
+made = ok(call("create_api_key", "Claude on my laptop", True))
+key = made["key"]
+assert key.startswith("ink_") and len(key) == 44 and made["api_key"]["prefix"] == key[:12]
+assert T.api_keys.get(hash=M["ApiKeys"].fingerprint(key)) is not None and T.api_keys.get(name="Claude on my laptop")["hash"] != key
+ro = ok(call("create_api_key", "Read only", False))
+lst = ok(call("list_api_keys"))
+assert len(lst["keys"]) == 2 and "hash" not in json.dumps(lst) and key not in json.dumps(lst)
+as_user(bob)
+bad(call("revoke_api_key", made["api_key"]["id"]), "not your key")
+as_user(ana)
+assert M["ApiKeys"].authenticate("ink_nope")[2][0] == 401 and M["ApiKeys"].authenticate(key + "x")[2][0] == 401
+
+# MCP: a real JSON-RPC conversation through the endpoint
+def mcp(body, k=key, path="/mcp/:key"):
+    anvil.server.request.method = "POST"
+    anvil.server.request.body = json.dumps(body)
+    anvil.server.request.headers = {}
+    resp = anvil.server.ENDPOINTS[path](key=k) if path == "/mcp/:key" else anvil.server.ENDPOINTS[path]()
+    return resp.status, (json.loads(resp.body) if resp.body else None)
+
+
+st, init = mcp({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t"}}})
+assert st == 200 and init["result"]["protocolVersion"] == "2025-06-18" and init["result"]["capabilities"]["tools"] is not None
+assert mcp({"jsonrpc": "2.0", "method": "notifications/initialized"})[0] == 202
+tools = mcp({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})[1]["result"]["tools"]
+assert {t["name"] for t in tools} == {"get_guide", "list_novels", "read_novel", "check_novel", "save_novel"}
+
+
+def tool(name, args=None, k=key):
+    st, res = mcp({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": name, "arguments": args or {}}}, k)
+    assert st == 200, res
+    return res["result"]
+
+
+assert "story.novella" in tool("get_guide")["content"][0]["text"]
+novels = tool("list_novels")["structuredContent"]["novels"]
+assert [n["title"] for n in novels] == ["Petal Days"] and "-" in novels[0]["id"] and "[" not in novels[0]["id"]
+nid = novels[0]["id"]
+text = tool("read_novel", {"novel_id": nid})["content"][0]["text"]
+assert "== " in text and "Petal Days" in text
+assert tool("read_novel", {"novel_id": "999-999"})["isError"]
+scr = tool("read_novel", {"novel_id": nid})["structuredContent"]["script"] + '\n== s_mcp "Rooftop"\n> Wind.\n!ending kind=bad title="Gone"\n'
+assert tool("check_novel", {"script": scr, "novel_id": nid})["structuredContent"]["valid"]
+assert tool("save_novel", {"script": scr, "novel_id": nid}, k=ro["key"])["isError"], "read-only keys can't save"
+sv = tool("save_novel", {"script": scr, "novel_id": nid})["structuredContent"]
+assert sv["mode"] == "new" and sv["edit_link"].startswith("https://") and "#edit/" in sv["edit_link"]
+sv2 = tool("save_novel", {"script": scr.replace("> Wind.", "> Rain."), "novel_id": sv["id"], "update_this_draft": True})["structuredContent"]
+assert sv2["mode"] == "updated" and sv2["id"] == sv["id"], "an unpublished Claude draft is updated in place"
+sv3 = tool("save_novel", {"script": scr, "novel_id": nid, "update_this_draft": True})["structuredContent"]
+assert sv3["mode"] == "new" and sv3["id"] != nid, "the person's own novel is never updated in place"
+assert tool("save_novel", {"script": "nonsense line"})["isError"]
+assert mcp({"jsonrpc": "2.0", "id": 9, "method": "nope"})[1]["error"]["code"] == -32601
+assert mcp({"jsonrpc": "2.0", "id": 9, "method": "ping"}, k="ink_wrong")[0] == 401
+anvil.server.request.method = "GET"
+assert anvil.server.ENDPOINTS["/mcp"]().status == 405
+anvil.server.request.method = "POST"
+anvil.server.request.headers = {"Authorization": "Bearer " + key}
+anvil.server.request.body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+assert anvil.server.ENDPOINTS["/mcp"]().status == 200, "the key in the Authorization header works too"
+# the HTTP API
+anvil.server.request.method = "GET"
+resp = anvil.server.ENDPOINTS["/v1/novels/:novel_id"](novel_id=nid)
+assert resp.status == 200 and "== " in resp.body
+assert json.loads(anvil.server.ENDPOINTS["/v1/novels"]().body)["ok"]
+anvil.server.request.headers = {}
+assert anvil.server.ENDPOINTS["/v1/novels"]().status == 401
+ok(call("revoke_api_key", made["api_key"]["id"]))
+assert mcp({"jsonrpc": "2.0", "id": 1, "method": "ping"})[0] == 401, "a revoked key stops working"
+for r in list(T.stories.search(owner=ana)):
+    if r.get_id() != base["id"]:
+        M["Stories"].delete_story_rows(r)
+
 # ---------------------------------------------------------------------------------- Privacy & Terms
 if "legal_server" in M:
     as_user(ana)

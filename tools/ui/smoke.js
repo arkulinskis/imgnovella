@@ -129,6 +129,24 @@
     for (const tab of ['write', 'cast', 'pics', 'sounds', 'vars', 'routes', 'settings', 'map']) {
       await open('#edit/' + editId + '/' + tab, null, () => $('.ed'));
     }
+    // Claude: the editor's Claude dialog, Claude's version back as a new draft, then the #claude page makes a key
+    await open('#edit/' + editId + '/map', null, () => $('.ed [data-a="claude"]'));
+    $('.ed [data-a="claude"]').click();
+    const ck = await until(() => { const m = modal(); return m && /Rewrite with your Claude/.test(m.innerText) && m; }, 'the Claude dialog', 20000);
+    type(ck.querySelector('textarea'), '!meta title="Smoke Claude Draft"\n== s_one "One"\n> Claude wrote this.\n!ending kind=good title="Fin"\n');
+    button(/Make a new draft/, '.ck').click();
+    await until(() => /New draft made/.test(ck.innerText), 'the new draft', 30000);
+    check('#edit + Claude dialog', null);
+    button(/Open the new draft/, '.ck').click();
+    await until(() => /^#edit\//.test(location.hash) && location.hash.split('/')[1] !== encodeURIComponent(editId) && location.hash.split('/')[1] !== editId && window.UI_READY && $('.ed'), 'the Claude draft in the editor', 40000);
+    await sleep(800);
+    await open('#studio', /Claude draft/, () => $$('.sd-card').length > 1);
+    await open('#claude', /Connect ImgNovella/);
+    type($('.cl-make input[type=text]'), 'Smoke key');
+    button(/Make a key/, '.cl-make').click();
+    await until(() => /\/mcp\/ink_/.test(($('.cl-new') || {}).innerText || ''), 'the new key', 20000);
+    await until(() => $$('.cl-key').length, 'the key list', 20000);
+    check('#claude (key made)', /Smoke key/);
     await open('#studio', /Smoke Test Novel/, () => $$('.sd-card').length);
     await open(playHref, /Endings/, () => $('.nv-player') && $('.nv-player').innerText.trim().length > 3);
     const like = button(/^Like/, '.pl-acts');

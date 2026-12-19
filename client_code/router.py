@@ -22,6 +22,7 @@ PAGES = {
     "studio": ("user", "Your studio"),
     "edit": ("user", "Editor"),
     "profile": ("user", "Your profile"),
+    "claude": ("user", "Work with your Claude"),
     "admin": ("admin", "Admin"),
 }
 NAV = [("studio", "Studio", "edit"), ("discover", "Discover", "search"), ("guide", "Guide", "book")]
@@ -59,6 +60,9 @@ def _form(name):
     if name == "profile":
         from .Pages.Profile import Profile
         return Profile
+    if name == "claude":
+        from .Pages.Claude import Claude
+        return Claude
     from .Pages.Admin import Admin
     return Admin
 

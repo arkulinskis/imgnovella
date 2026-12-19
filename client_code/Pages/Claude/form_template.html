@@ -1,0 +1,60 @@
+<anvil-form layout="ImgNovella.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap ui-narrow cl">
+      <anvil-component type="Label" name="heading" prop:text="Work with your Claude" prop:role='["page-title"]'></anvil-component>
+      <p class="cl-lead">Your own Claude can rewrite a novel, add endings and mini-games, or write a new one from an idea. Whatever it makes comes back as a <b>new draft</b> next to your original, so nothing of yours is ever overwritten.</p>
+
+      <div class="cl-ways">
+        <div class="ui-card"><h3><i class="ic ic-copy"></i> Copy and paste</h3><p class="muted small">In the editor, press <b>Claude</b>, then <b>Copy for Claude</b>. Paste into any Claude chat, ask for changes, paste the answer back.</p></div>
+        <div class="ui-card"><h3><i class="ic ic-download"></i> Download and upload</h3><p class="muted small"><b>Download for Claude</b> gives a folder with the story, the rules and a checker. Great with Claude Code. Upload the new story.novella back.</p></div>
+        <div class="ui-card cl-on"><h3><i class="ic ic-link"></i> Connect directly</h3><p class="muted small">No files at all: connect ImgNovella to your Claude once (below), then just ask Claude in plain words.</p></div>
+      </div>
+
+      <div class="ui-card ui-stack">
+        <h2 class="cl-h">Connect ImgNovella to your Claude</h2>
+        <ol class="cl-steps">
+          <li>Make a key below. It works only for your novels, and you can switch it off any time.</li>
+          <li>Add it to Claude: the address goes in <b>Settings → Connectors → Add custom connector</b> (claude.ai, Claude Desktop and the phone app), or use the Claude Code command.</li>
+          <li>Ask Claude, e.g. <i>"Open my novel Lantern Night in ImgNovella, add a fishing mini-game before the last choice and save it."</i> The new draft appears in your studio.</li>
+        </ol>
+        <div class="cl-make">
+          <label class="ui-field"><span>Name for the key</span>
+            <anvil-component type="TextBox" name="name_box" prop:placeholder="e.g. Claude on my laptop"></anvil-component>
+          </label>
+          <anvil-component type="CheckBox" name="write_box" prop:text="Claude may save new drafts (switch off for read only)" prop:checked="true"></anvil-component>
+          <anvil-component type="Button" name="make_button" prop:text="Make a key" prop:role='["btn", "btn-primary", "ic-plus"]'></anvil-component>
+        </div>
+        <div class="cl-new" anvil:name="new_box">
+          <h3><i class="ic ic-check"></i> Your key is ready. Copy what you need now: the key is shown only this once.</h3>
+          <div class="cl-snip">
+            <span class="cl-snip-h">claude.ai, Claude Desktop, phone: connector address</span>
+            <anvil-component type="Label" name="url_text" prop:role='["cl-code"]'></anvil-component>
+            <anvil-component type="Button" name="copy_url" prop:text="Copy" prop:role='["btn", "btn-sm", "ic-copy"]'></anvil-component>
+          </div>
+          <div class="cl-snip">
+            <span class="cl-snip-h">Claude Code: run this in a terminal</span>
+            <anvil-component type="Label" name="cc_text" prop:role='["cl-code"]'></anvil-component>
+            <anvil-component type="Button" name="copy_cc" prop:text="Copy" prop:role='["btn", "btn-sm", "ic-copy"]'></anvil-component>
+          </div>
+          <div class="cl-snip">
+            <span class="cl-snip-h">The key itself (for the HTTP API or other tools)</span>
+            <anvil-component type="Label" name="key_text" prop:role='["cl-code"]'></anvil-component>
+            <anvil-component type="Button" name="copy_key" prop:text="Copy" prop:role='["btn", "btn-sm", "ic-copy"]'></anvil-component>
+          </div>
+          <p class="ui-hint">The connector address contains the key: keep it private like a password. If it leaks, revoke the key below.</p>
+        </div>
+      </div>
+
+      <div class="ui-card ui-stack">
+        <h2 class="cl-h">Your keys</h2>
+        <anvil-component type="Label" name="empty_line" prop:text="No keys yet." prop:role='["muted"]'></anvil-component>
+        <anvil-component type="RepeatingPanel" name="keys" prop:item_template="ImgNovella.Items.ApiKeyRow" prop:role='["contents"]'></anvil-component>
+      </div>
+
+      <details class="ui-card cl-dev">
+        <summary>For developers: the HTTP API and MCP details</summary>
+        <anvil-component type="Label" name="dev_text" prop:role='["cl-code", "cl-pre"]'></anvil-component>
+      </details>
+    </div>
+  </anvil-block>
+</anvil-form>

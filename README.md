@@ -55,6 +55,15 @@ Built on [Anvil](https://anvil.works).
   - **Publish:** freezes a snapshot for readers (errors block it); keep editing privately, publish again to update.
   - **Package & sell:** downloads the novel as one self-contained HTML file or an itch.io-ready .zip (index.html + README),
     with every picture embedded, plus a selling guide.
+- **Work with your own Claude** (editor/studio **Claude** button, `#claude` page, New novel → "Written by your Claude"):
+  the whole novel as a readable **story.novella** script (server_code/NovellaScript.py: lossless both ways, with a checker),
+  Claude's version always comes back as a **new draft** (a copy with the original's pictures and sounds, "Claude draft" badge
+  with what changed); the original is never overwritten. Three ways:
+  1. **Copy for Claude** / paste the answer back (the rules + the story on the clipboard).
+  2. **Download for Claude** (.zip: story.novella + CLAUDE.md + novella.py, the checker) / upload story.novella or the zip back.
+  3. **Connect directly:** a personal API key (`#claude`) adds ImgNovella to Claude as an MCP connector
+     (`/_/api/mcp/<key>` for claude.ai, Desktop and the phone app; `/_/api/mcp` + `Authorization: Bearer` for Claude Code).
+     Tools: get_guide, list_novels, read_novel, check_novel, save_novel. Plus an HTTP API at `/_/api/v1/...`.
 - **Plans:** Free = pictures up to 400 × 600 (either way round), 5 novels, 40 pictures each, 10 sounds of up to 1 MB,
   "Made with ImgNovella" on exports. Pro = 1200 × 1800, 100 novels, 300 pictures, 60 sounds of up to 4 MB, credit can be removed. Pro is switched on by an admin (`#pro` sends a request).
 - **Guide** (`#guide`): concepts, conditions, text tags, reader controls, a "Coming from Ren'Py" table, selling.

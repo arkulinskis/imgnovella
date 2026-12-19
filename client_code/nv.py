@@ -95,6 +95,12 @@ def _go(target_hash):
     router.show()
 
 
+def _claude(story_json):
+    """The editor's Claude button: the Rewrite with your Claude dialog for this novel (Dialogs/ClaudeKit)."""
+    from .Dialogs.ClaudeKit import open_for
+    open_for(json.loads(story_json or "{}"))
+
+
 def set_me(me):
     window.UI.me = js_value(me) if me else None
 
@@ -107,7 +113,7 @@ def setup():
         print("api origin: %r" % e)
     window.IMG_API = api_origin()  # NVT.img reads it
     host = window.NVK.host
-    for name, fn in (("toast", _toast), ("confirm", _confirm), ("go", _go)):
+    for name, fn in (("toast", _toast), ("confirm", _confirm), ("go", _go), ("claude", _claude)):
         host[name] = fn
 
 

@@ -13,6 +13,7 @@ class Studio(StudioTemplate):
         super().__init__(**properties)
         self.list.add_event_handler("x-duplicate", self._duplicate)
         self.list.add_event_handler("x-delete", self._delete)
+        self.list.add_event_handler("x-claude", self._claude)
         state.heading(self.hello, 1)
         self.load()
 
@@ -47,6 +48,9 @@ class Studio(StudioTemplate):
                 state.plural(i.get("chars") or 0, "character")) if i.get("notes") else "Imported %s and %s. Have fun." % (
                 state.plural(i.get("scenes") or 0, "scene"), state.plural(i.get("choices") or 0, "choice")), "ok")
             router.go("edit", r["id"], "map")
+        elif r and r["template"] == "claude":
+            state.toast("Claude's novel is in your studio. Playtest it!", "ok")
+            router.go("edit", r["id"], "map")
         elif r:
             state.toast("Created! Have fun.", "ok")
             router.go("edit", r["id"], "map" if r["template"] == "starter" else "write")
@@ -57,6 +61,11 @@ class Studio(StudioTemplate):
 
     def new_tile_click(self, event):
         self._new()
+
+    def _claude(self, story=None, **event_args):
+        if story:
+            from ...Dialogs.ClaudeKit import open_for
+            open_for(story, on_made=self.load)
 
     def _duplicate(self, story=None, **event_args):
         if story and state.call("duplicate_story", story["id"]):
