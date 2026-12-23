@@ -27,12 +27,15 @@
         <anvil-component type="FileLoader" name="claude_file" prop:text="Upload story.novella" prop:role='["btn", "ic-upload"]' prop:file_types=".novella,.txt,.zip,.md"></anvil-component>
       </div>
       <anvil-component type="TextArea" name="claude_text" prop:placeholder="…or paste the whole story.novella here" prop:height="150"></anvil-component>
-      <p class="ui-hint">Leave the title empty to use the one Claude chose. Its stage shape comes from the story too.</p>
+      <p class="ui-hint">Leave the title empty to use the one Claude chose. Its stage shape comes from the story too. You can change the shape any time in Settings.</p>
     </div>
     <div class="ui-field"><span>Stage shape</span>
       <div class="tpl">
-        <anvil-component type="RadioButton" name="portrait_radio" prop:group_name="nn_shape" prop:value="portrait" prop:selected="true" prop:text="Portrait, made for phones (2:3)" prop:role='["tpl-opt"]'></anvil-component>
+        <anvil-component type="RadioButton" name="auto_radio" prop:group_name="nn_shape" prop:value="auto" prop:selected="true" prop:text="Fits any screen: phones, tablets and computers" prop:role='["tpl-opt"]'></anvil-component>
+        <anvil-component type="RadioButton" name="portrait_radio" prop:group_name="nn_shape" prop:value="portrait" prop:text="Portrait, made for phones (2:3)" prop:role='["tpl-opt"]'></anvil-component>
+        <anvil-component type="RadioButton" name="tablet_radio" prop:group_name="nn_shape" prop:value="tablet" prop:text="Tablet, upright (3:4)" prop:role='["tpl-opt"]'></anvil-component>
         <anvil-component type="RadioButton" name="landscape_radio" prop:group_name="nn_shape" prop:value="landscape" prop:text="Landscape, classic desktop (3:2)" prop:role='["tpl-opt"]'></anvil-component>
+        <anvil-component type="RadioButton" name="wide_radio" prop:group_name="nn_shape" prop:value="wide" prop:text="Widescreen PC (16:9)" prop:role='["tpl-opt"]'></anvil-component>
       </div>
     </div>
     <div class="ui-row end">

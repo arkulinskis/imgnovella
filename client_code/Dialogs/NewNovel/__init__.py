@@ -18,7 +18,7 @@ HINTS = {
 class NewNovel(NewNovelTemplate):
     """Studio -> New novel: a title, the starter story, a blank page an import from Twine (Twee text or a
     published Twine 2 .html, parsed by server_code/TwineImport.py), or a story.novella your Claude wrote
-    (server_code/ClaudeKit.py), portrait or landscape.
+    (server_code/ClaudeKit.py), and its stage shape (fits any screen, phone, tablet, laptop or widescreen).
     Closes with {"id", "template", "info"} of the new novel, or None."""
 
     def __init__(self, **properties):
@@ -83,7 +83,8 @@ class NewNovel(NewNovelTemplate):
     def create_button_click(self, **event_args):
         title = (self.title_box.text or "").strip()
         template = self._template()
-        shape = "landscape" if self.landscape_radio.selected else "portrait"
+        shape = next((r.value for r in (self.auto_radio, self.portrait_radio, self.tablet_radio, self.landscape_radio,
+                                        self.wide_radio) if r.selected), "auto")
         if template == "claude":
             text = (self.claude_text.text or "").strip()
             if not text:

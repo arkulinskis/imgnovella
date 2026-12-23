@@ -48,7 +48,8 @@ STEP_FIELDS = {
     "note": {"text": 1000},
 }
 COMMON_FIELDS = {"k": "id", "if": 300}
-SETTINGS = {"orientation": ("portrait", "landscape"), "textbox": ("sakura", "midnight", "paper", "pixel"),
+SHAPES = ("portrait", "tablet", "landscape", "wide", "auto")  # phone 2:3, tablet 3:4, laptop 3:2, PC 16:9, fits any screen
+SETTINGS = {"orientation": SHAPES, "textbox": ("sakura", "midnight", "paper", "pixel"),
             "font": ("rounded", "serif", "sans", "mono")}
 
 
@@ -321,7 +322,7 @@ def create_story(title, template="blank", orientation="portrait"):
 
 
 def _new_row(me, title, data, orientation):
-    data["settings"]["orientation"] = "landscape" if orientation == "landscape" else "portrait"
+    data["settings"]["orientation"] = orientation if orientation in SHAPES else "portrait"
     now = C.now()
     return app_tables.stories.add_row(owner=me, slug=new_slug(), title=title, blurb="", genre="", tags=[], rating="Everyone",
                                       cover="", data=data, published=None, status="draft", stats=story_stats(data), plays=0,

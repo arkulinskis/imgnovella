@@ -646,6 +646,23 @@ function NovellaRuntime() {
   var KIND = { 'true': 'True ending', good: 'Good ending', neutral: 'Ending', bad: 'Bad ending', secret: 'Secret ending' };
   RT.ENDING_KINDS = KIND;
   RT.POSITIONS = POS;
+  /* stage shapes (settings.orientation, or opts.format for an export): r = width / height. "auto" fills the screen it
+     is played on: portrait between 9:20 and 3:4 on tall screens, landscape between 4:3 and 16:9 on wide ones. */
+  var FORMATS = {
+    portrait: { r: 2 / 3, p: true, label: 'Phone (portrait 2:3)', view: [600, 900] },
+    tablet: { r: 3 / 4, p: true, label: 'Tablet (portrait 3:4)', view: [720, 960] },
+    landscape: { r: 3 / 2, p: false, label: 'Laptop (landscape 3:2)', view: [900, 600] },
+    wide: { r: 16 / 9, p: false, label: 'Widescreen PC (16:9)', view: [960, 540] },
+    auto: { auto: true, label: 'Fits any screen (phone, tablet or PC)', view: [960, 600] }
+  };
+  RT.FORMATS = FORMATS;
+  RT.format = function (name) { return FORMATS[name] ? name : 'portrait'; };
+  /* the stage size for a host box: {W, H, p (portrait)} */
+  RT.fitStage = function (name, w, h) {
+    var f = FORMATS[RT.format(name)], p, r;
+    if (f.auto) { p = h >= w; r = Math.max(p ? 9 / 20 : 4 / 3, Math.min(p ? 3 / 4 : 16 / 9, w / h)); } else { p = f.p; r = f.r; }
+    return w / h > r ? { W: h * r, H: h, p: p } : { W: w, H: w / r, p: p };
+  };
 
   function inkFor(hex) {
     var h = String(hex || '#ffffff').replace('#', '');
@@ -662,7 +679,7 @@ function NovellaRuntime() {
     var S = story.settings || {}, scenes = {}, chars = {}, varsDef = story.vars || [];
     (story.scenes || []).forEach(function (s) { scenes[s.id] = s; });
     (story.chars || []).forEach(function (c) { chars[c.id] = c; });
-    var portrait = S.orientation !== 'landscape';
+    var fmt = RT.format(opts.format || S.orientation), portrait = FORMATS[fmt].auto ? (host.clientHeight || 600) >= (host.clientWidth || 400) : FORMATS[fmt].p;
     var key = 'nvp:' + (opts.storageKey || 'story');
     var P = store(key) || {};
     P.endings = P.endings || {}; P.cgs = P.cgs || {}; P.lines = P.lines || {}; P.scenes = P.scenes || {}; P.chose = P.chose || {};
@@ -706,8 +723,8 @@ function NovellaRuntime() {
     var bgA = $('[data-bga]'), bgB = $('[data-bgb]'), bgFront = bgA;
 
     function fit() {
-      var w = host.clientWidth || 400, h = host.clientHeight || 600, r = portrait ? 2 / 3 : 3 / 2, W, H;
-      if (w / h > r) { H = h; W = h * r; } else { W = w; H = w / r; }
+      var w = host.clientWidth || 400, h = host.clientHeight || 600, f = RT.fitStage(fmt, w, h), W = f.W, H = f.H;
+      if (f.p !== portrait) { portrait = f.p; root.classList.toggle('nvp-portrait', portrait); root.classList.toggle('nvp-landscape', !portrait); }
       stage.style.width = Math.floor(W) + 'px'; stage.style.height = Math.floor(H) + 'px';
       root.style.setProperty('--u', ((portrait ? W : H) / 400).toFixed(3) + 'px');
     }

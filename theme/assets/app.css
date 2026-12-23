@@ -603,7 +603,7 @@ html.touch .st-m { opacity: 1; }
 .swatches { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .swatches button { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--c-outline); cursor: pointer; }
 .swatches input[type=color] { width: 40px; height: 34px; padding: 1px; border-radius: 10px; border: 1px solid var(--c-outline); }
-.or-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.or-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .or-opts i { display: inline-block; flex: none; border: 2.5px solid currentColor; border-radius: 5px; }
 .danger-zone { border-color: var(--c-bad) !important; }
 @media (max-width: 1240px) { .wr { grid-template-columns: 220px minmax(0, 1fr); } .wr-prev { display: none; } }
@@ -781,7 +781,8 @@ html.ui-dark .lp-hero h1 em { color: #ff8fb3; }
 /* ===== play ===== */
 .pl { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
 .pl-stage { height: min(calc(100vh - var(--header-h) - 40px), 880px); min-height: 420px; border-radius: 18px; }
-.pl-stage.landscape { height: auto; aspect-ratio: 3 / 2; min-height: 0; max-height: calc(100vh - var(--header-h) - 40px); }
+.pl-stage.landscape, .pl-stage.wide, .pl-stage.auto { height: auto; aspect-ratio: 3 / 2; min-height: 0; max-height: calc(100vh - var(--header-h) - 40px); }
+.pl-stage.wide, .pl-stage.auto { aspect-ratio: 16 / 9; }
 .pl-info { display: grid; gap: 14px; }
 .pl-info h1 { font-size: clamp(1.6rem, 3vw, 2.1rem); margin: 6px 0 4px; }
 .pl-by { font-weight: 800; color: var(--c-muted); }
@@ -801,6 +802,13 @@ html.ui-dark .lp-hero h1 em { color: #ff8fb3; }
   .pl { grid-template-columns: minmax(0, 1fr); }
   .pl-stage { height: auto; aspect-ratio: 2 / 3; max-height: calc(100vh - var(--header-h) - 20px); min-height: 0; margin: 0 auto; width: 100%; max-width: calc((100vh - var(--header-h) - 20px) * 0.6667); }
   .pl-stage.landscape { aspect-ratio: 3 / 2; max-width: none; }
+  .pl-stage.wide { aspect-ratio: 16 / 9; max-width: none; }
+  .pl-stage.tablet { aspect-ratio: 3 / 4; max-width: calc((100vh - var(--header-h) - 20px) * 0.75); }
+  .pl-stage.auto { aspect-ratio: 16 / 10; max-width: none; }
+}
+/* "Fits any screen" on a phone or an upright tablet: the whole screen, the player turns portrait */
+@media (max-width: 1000px) and (orientation: portrait) {
+  .pl-stage.auto { aspect-ratio: auto; height: calc(100vh - var(--header-h) - 20px); height: calc(100dvh - var(--header-h) - 20px); max-width: none; }
 }
 @media (max-width: 720px) { .page-play .ui-wrap { padding-left: 10px; padding-right: 10px; padding-top: 12px; } }
 

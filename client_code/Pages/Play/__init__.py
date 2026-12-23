@@ -43,7 +43,9 @@ class Play(PlayTemplate):
         c = r["story"]
         window.document.title = c["title"] + " · ImgNovella"
         self.main.visible = True
-        self.stage.classes["landscape"] = (r["data"].get("settings") or {}).get("orientation") == "landscape"
+        shape = (r["data"].get("settings") or {}).get("orientation") or "portrait"
+        for k in ("landscape", "tablet", "wide", "auto"):
+            self.stage.classes[k] = shape == k
         self._draw()
         self.player.play(r["data"], ("draft-" if r.get("draft") else "") + self.slug, c["title"], c["author"],
                          self._started, self._ended, self._chose, self._choice_pcts())

@@ -363,7 +363,7 @@
         '/* ' + (meta.title || 'A visual novel').replace(/\*\//g, '') + ' by ' + (meta.author || 'its author').replace(/\*\//g, '') + '. ' + (opts.license || '').replace(/\*\//g, '') + ' */\n' +
         'var STORY = ' + json(data) + ';\nvar PICS = ' + json(pics) + ';\nvar META = ' + json({ title: meta.title, author: meta.author }) + ';\n' +
         'var NV = (' + src + ')();\nNV.injectCss();\n' +
-        'NV.mount(document.getElementById("nv"), STORY, { resolve: function (k) { return PICS[k] || ""; }, storageKey: ' + json('export-' + (meta.slug || NVT.slugify(meta.title))) + ', meta: META, branding: ' + (opts.branding ? 'true' : 'false') + ' });\n' +
+        'NV.mount(document.getElementById("nv"), STORY, { resolve: function (k) { return PICS[k] || ""; }, storageKey: ' + json('export-' + (meta.slug || NVT.slugify(meta.title))) + ', meta: META, format: ' + json(opts.format || (data.settings || {}).orientation || 'portrait') + ', branding: ' + (opts.branding ? 'true' : 'false') + ' });\n' +
         'document.getElementById("nv").firstChild.focus();\n' + close + '\n</body>\n</html>\n';
       return html;
     });

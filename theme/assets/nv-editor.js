@@ -106,10 +106,10 @@
     return st;
   }
   ED.preview = function (host, data, scene, upto) {
-    var S = data.settings || {}, portrait = S.orientation !== 'landscape', st = stateAt(data, scene, upto == null ? 9999 : upto);
+    var S = data.settings || {}, F = NV.FORMATS[NV.format(S.orientation)], portrait = F.auto ? false : F.p, st = stateAt(data, scene, upto == null ? 9999 : upto);
     var chars = {};
     (data.chars || []).forEach(function (c) { chars[c.id] = c; });
-    var W = host.clientWidth || 300, H = portrait ? W * 1.5 : W / 1.5;
+    var W = host.clientWidth || 300, H = W / (F.auto ? 1.6 : F.r);
     var u = (portrait ? W : H) / 400;
     var who = st.say && chars[st.say.who];
     var img = function (c, pose) { var p = (c.poses || []).filter(function (x) { return x.name === pose; })[0] || (c.poses || [])[0]; return p ? NVT.img(p.img) : ''; };
@@ -245,11 +245,15 @@
   };
 
   /* ---------------------------------------------------------------- package & sell */
+  /* stage shapes: [value, label, icon box style] (the player's NV.FORMATS) */
+  var SHAPES = [['auto', 'Fits any screen', 'width:22px;height:16px;border-style:dashed'], ['portrait', 'Phone (2:3)', 'width:14px;height:21px'],
+    ['tablet', 'Tablet (3:4)', 'width:16px;height:21px'], ['landscape', 'Laptop (3:2)', 'width:22px;height:15px'], ['wide', 'Widescreen PC (16:9)', 'width:24px;height:13.5px']];
+  ED.SHAPES = SHAPES;
   ED.exportGame = function (ctx) {
     // ctx: {story, data, images, limits, me}
     var st = ctx.story, pro = ctx.limits.plan === 'pro', year = new Date().getFullYear();
     var items = NVT.lint(ctx.data, ctx.images, ctx.sounds), errors = items.filter(function (i) { return i.lvl === 'error'; });
-    var portrait = (ctx.data.settings || {}).orientation !== 'landscape';
+    var own = NV.format((ctx.data.settings || {}).orientation);
     var m = UI.modal('<h2>' + UI.icon('download') + ' Package &amp; sell</h2>' +
       '<p class="muted">Download "' + esc(st.title) + '" as a complete game: one HTML file with every picture, the player, saves, music and endings built in. It works offline in any browser, so you can sell it anywhere.</p>' +
       (errors.length ? '<div class="ui-error" style="margin-bottom:12px">' + UI.icon('info') + ' Your story has ' + UI.plural(errors.length, 'problem') + ' (see Check). You can still download a test copy.</div>' : '') +
@@ -257,6 +261,10 @@
       '<div class="ui-choices" style="grid-template-columns:1fr 1fr">' +
       '<label class="ui-choice"><input type="radio" name="fmt" value="zip" checked><span>' + UI.icon('box') + '<span><b>itch.io-ready .zip</b><br><small class="muted">index.html inside</small></span></span></label>' +
       '<label class="ui-choice"><input type="radio" name="fmt" value="html"><span>' + UI.icon('file') + '<span><b>Single .html</b><br><small class="muted">for Gumroad, Ko-fi, your site</small></span></span></label></div>' +
+      '<div class="ui-field"><span>Screen shape <em>(who will play it: phones, tablets, computers)</em></span><div class="or-opts">' +
+      SHAPES.map(function (o) {
+        return '<label class="ui-choice"><input type="radio" name="shape" value="' + o[0] + '"' + (o[0] === 'auto' ? ' checked' : '') + '><span><i style="' + o[2] + '"></i>' + o[1] + (o[0] === own ? ' <small class="muted">(your novel)</small>' : '') + (o[0] === 'auto' ? ' <small class="muted">(recommended)</small>' : '') + '</span></label>';
+      }).join('') + '</div></div>' +
       '<label class="ui-field"><span>License line <em>(shown in the file and credits)</em></span><input type="text" name="license" maxlength="160" value="© ' + year + ' ' + esc(ctx.me.name) + '. All rights reserved."></label>' +
       '<label class="ui-check"><input type="checkbox" name="branding"' + (pro ? '' : ' checked disabled') + '> Show "Made with ImgNovella" on the title screen' + (pro ? '' : ' <span class="ui-badge brand">Pro can turn this off</span>') + '</label>' +
       '<div data-prog hidden><div class="ex-progress"><i></i></div><p class="small muted" data-prog-t style="margin-top:6px"></p></div>' +
@@ -265,7 +273,7 @@
       '<details><summary>Sell it on itch.io</summary><ol>' +
       '<li>Create a new project, and set <b>Kind of project</b> to <b>HTML</b>.</li>' +
       '<li>Upload the .zip and tick <b>This file will be played in the browser</b>.</li>' +
-      '<li>Set the viewport to <b>' + (portrait ? '600 × 900' : '900 × 600') + '</b> and turn on the <b>Fullscreen button</b>.</li>' +
+      '<li>Set the viewport to <b data-view>' + NV.FORMATS.auto.view.join(' × ') + '</b> and turn on the <b>Fullscreen button</b> (and <b>Mobile friendly</b> for phones and tablets).</li>' +
       '<li>Choose <b>Paid</b> (or "Pay what you want") under Pricing. Readers who buy can also download the file.</li>' +
       '<li>Add your cover (630 × 500 works best on itch), a few screenshots from Playtest, and content warnings.</li></ol></details>' +
       '<details><summary>Sell it on Gumroad, Ko-fi or Payhip</summary><ol>' +
@@ -278,6 +286,9 @@
       '<li>Only sell art you own or have the rights to. The built-in starter art may be used in your novels, free or paid.</li>' +
       '<li>Free plan: pictures up to 400 × 600. Pro: up to 1200 × 1800, and no ImgNovella credit.</li></ul></details></div>', { wide: true });
     var form = m.el.querySelector('[data-ex]');
+    form.addEventListener('change', function (e) {
+      if (e.target.name === 'shape') m.el.querySelector('[data-view]').textContent = NV.FORMATS[NV.format(e.target.value)].view.join(' × ');
+    });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var v = UI.formData(form), btn = form.querySelector('[type=submit]');
@@ -286,7 +297,7 @@
       var data = JSON.parse(JSON.stringify(ctx.data));
       if (v.license) data.settings.credits = (data.settings.credits ? data.settings.credits + '\n\n' : '') + v.license;
       var meta = { title: st.title, author: ctx.me.name, blurb: st.blurb, slug: st.slug };
-      var work = NVT.buildGame(meta, data, { branding: pro ? !!v.branding : true, license: v.license }, function (d, n) {
+      var work = NVT.buildGame(meta, data, { branding: pro ? !!v.branding : true, license: v.license, format: NV.format(v.shape || 'auto') }, function (d, n) {
         bar.style.width = Math.round(d / n * 90) + '%'; t.textContent = 'Packing pictures and sounds: ' + d + ' of ' + n;
       }).then(function (html) {
         var name = NVT.slugify(st.title);
@@ -967,8 +978,9 @@
         '<button class="ui-btn primary" type="submit">' + UI.icon('check') + 'Save details</button></form>' +
         '<div class="ui-card ui-stack"><h3>Look &amp; feel</h3>' +
         '<div class="ui-field"><span>Stage shape</span><div class="or-opts">' +
-        '<label class="ui-choice"><input type="radio" name="orient" data-set="orientation" value="portrait"' + (set.orientation !== 'landscape' ? ' checked' : '') + '><span><i style="width:16px;height:24px"></i>Portrait (phones)</span></label>' +
-        '<label class="ui-choice"><input type="radio" name="orient" data-set="orientation" value="landscape"' + (set.orientation === 'landscape' ? ' checked' : '') + '><span><i style="width:24px;height:16px"></i>Landscape (desktop)</span></label></div></div>' +
+        ED.SHAPES.map(function (o) {
+          return '<label class="ui-choice"><input type="radio" name="orient" data-set="orientation" value="' + o[0] + '"' + (NV.format(set.orientation) === o[0] ? ' checked' : '') + '><span><i style="' + o[2] + '"></i>' + o[1] + '</span></label>';
+        }).join('') + '</div><small class="muted">"Fits any screen" turns to portrait on phones and landscape on tablets held sideways and computers.</small></div>' +
         '<div class="ui-field"><span>Text box style</span><div class="tb-opts">' + [['sakura', 'Sakura'], ['midnight', 'Midnight'], ['paper', 'Paper'], ['pixel', 'Pixel']].map(function (o) {
           return '<label class="tb-' + o[0] + '"><input type="radio" name="tb" data-set="textbox" value="' + o[0] + '"' + (set.textbox === o[0] ? ' checked' : '') + '><span><i></i>' + o[1] + '</span></label>';
         }).join('') + '</div></div>' +

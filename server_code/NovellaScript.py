@@ -688,7 +688,7 @@ with the ImgNovella connector). It always arrives as a NEW draft: the original n
 !var name=player type=text init="Aki" note="The reader's name"
 ```
 - genre: Romance, Mystery, Fantasy, Sci-fi, Slice of life, Comedy, Drama, Horror, Adventure. rating: Everyone, Teen, Mature.
-- settings: orientation portrait|landscape, textbox sakura|midnight|paper|pixel, font rounded|serif|sans|mono,
+- settings: orientation portrait|tablet|landscape|wide|auto (phone 2:3, tablet 3:4, laptop 3:2, PC 16:9, fits any screen), textbox sakura|midnight|paper|pixel, font rounded|serif|sans|mono,
   accent #rrggbb, cps = letters per second (0 = instant), credits="...", title_img=<picture>, title_music=<track>,
   branding true|false, choice_stats true|false. Leave settings alone unless asked.
 - A character named "[player]" shows the reader's own name. Character colours are #rrggbb.
