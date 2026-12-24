@@ -58,7 +58,93 @@ SEO = {
   ]
  ],
  "site": "https://imgnovella.arvifun.com",
- "updated": "2026-12-09",
+ "guides": [
+  {
+   "path": "/how-to-make-a-visual-novel",
+   "title": "How to make a visual novel without coding",
+   "description": "Make your first visual novel in small steps: size the story, plan choices that matter, write scenes, pick art and sound, test every path and publish it.",
+   "intro": [
+    "Most first visual novels are never finished, because they start as a forty-hour epic. Start with a story someone can finish in fifteen minutes. You will learn every part of the craft, and you will have something to show."
+   ],
+   "sections": [
+    {
+     "h2": "Size it first",
+     "paras": [],
+     "table": {
+      "head": [
+       "Part",
+       "A good first project"
+      ],
+      "rows": [
+       [
+        "Reading time",
+        "10 to 20 minutes"
+       ],
+       [
+        "Characters",
+        "2 or 3, with a few expressions each"
+       ],
+       [
+        "Backgrounds",
+        "3 to 5"
+       ],
+       [
+        "Real choices",
+        "3 to 5"
+       ],
+       [
+        "Endings",
+        "2 or 3"
+       ]
+      ]
+     },
+     "after": [
+      "Every extra branch must be written, illustrated and tested. Branches that split and then rejoin give a feeling of freedom for much less work."
+     ]
+    },
+    {
+     "h2": "Plan choices that matter",
+     "paras": [
+      "A good choice asks what kind of person the reader is, not which door is correct. Let small choices be remembered: a variable can store that the reader lied, and a character can mention it three scenes later. Conditions then decide which lines or endings appear."
+     ]
+    },
+    {
+     "h2": "Write for the text box",
+     "paras": [
+      "Keep lines short, one idea per click. Let expressions carry the feeling, so the text does not have to say that she looked sad. Change the background or the music when the mood changes."
+     ]
+    },
+    {
+     "h2": "Test every path",
+     "paras": [
+      "Play the whole story once per ending, and write down each typo and dead end. Then give it to someone who has not read it and watch where they stop."
+     ]
+    },
+    {
+     "h2": "Publish or sell it",
+     "paras": [
+      "ImgNovella does all of this in an editor with no scripting: characters, expressions, transitions, choices, variables and endings. Publish the novel to play in the browser, or export a standalone HTML game for itch.io, Gumroad or Ko-fi. Readers get saves, rollback and an endings collection."
+     ]
+    }
+   ],
+   "faq": [
+    [
+     "Do I need to draw?",
+     "No, but you need art you are allowed to use. Check the licence of any picture or music before you publish or sell."
+    ],
+    [
+     "What is the difference between ImgNovella and Ren'Py?",
+     "Ren'Py is a well-known engine where you write a script. ImgNovella works in the browser with an editor, so there is nothing to install or code."
+    ]
+   ]
+  }
+ ],
+ "hub": [
+  "ArviFun",
+  "https://arvifun.com/",
+  "Games, creative studios and apps for doing things together with friends and family."
+ ],
+ "updated": "2026-12-23",
  "icon": "icon-512.png",
  "colors": {
   "bg": "#ff4f8b",
@@ -143,6 +229,8 @@ def llms_txt(o):
     pages = [[g["title"], g["path"]] for g in guides()] + list(s.get("pages") or [])
     if pages:  # more pages worth reading: [title, path]
         out += ["## Pages", ""] + ["- [%s](%s%s)" % (n, o, p) for n, p in pages] + [""]
+    for sec in s.get("hub_sections") or []:
+        out += ["## %s" % sec["name"], ""] + ["- [%s](%s): %s" % (n, u, d) for n, u, d in sec["apps"]] + [""]
     if s.get("same_as"):
         out += ["## %s elsewhere" % s["name"], ""] + ["- %s" % u for u in s["same_as"]] + [""]
     if s.get("keywords"):
@@ -314,9 +402,22 @@ Questions: <a href="mailto:arkvital@outlook.com">arkvital@outlook.com</a>. A sho
        "desc": e(s["description"]), "kw": e(", ".join(s.get("keywords", []))), "o": e(o), "icon": e(s.get("icon", "og-image.png")),
        "ld": _ld(o), "style": _style(), "title": e(s["title"]), "paras": paras, "who": who,
        "dis": ("<p>%s</p>" % e(s["disambiguation"])) if s.get("disambiguation") else "",
-       "guide_block": _guide_list(o) + "\n" if guides() else "",
+       "guide_block": (_guide_list(o) + "\n" if guides() else "") + _apps_list() + _hub_link(),
        "feat_block": ("<h2>What you can do</h2><ul>%s</ul>" % feats) if feats else "",
        "faq_block": ("<h2>Questions</h2>%s" % faq) if faq else ""}
+
+
+def _apps_list():
+    """Hub sites only (from portfolio.json): plain links to every app of the hub, so crawlers find them without JavaScript."""
+    e = html.escape
+    return "".join("<h2>%s</h2><ul>%s</ul>\n" % (e(sec["name"]), "".join(
+        '<li><a href="%s">%s</a>: %s</li>' % (e(u), e(n), e(d)) for n, u, d in sec["apps"])) for sec in SEO.get("hub_sections") or [])
+
+
+def _hub_link():
+    """Apps that belong to a hub (portfolio.json): one plain link back to it."""
+    h, e = SEO.get("hub"), html.escape
+    return '<p>%s is part of <a href="%s">%s</a>: %s</p>\n' % (e(SEO["name"]), e(h[1]), e(h[0]), e(h[2])) if h else ""
 
 
 def _guide_list(o, skip=None):
