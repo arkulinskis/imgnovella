@@ -11,6 +11,7 @@
         <div class="pl-stage" anvil:name="stage">
           <anvil-component type="ImgNovella.Components.Player" name="player"></anvil-component>
         </div>
+        <div class="bt-jump" anvil:name="jump"><button type="button" class="ui-btn primary" anvil:on-dom:click="self.jump_click"><i class="ic ic-chat"></i>Note on this line</button></div>
         <aside class="bt-side" anvil:name="side">
           <div>
             <anvil-component type="Label" name="title" prop:role='["pl-title"]'></anvil-component>
@@ -43,7 +44,6 @@
           <anvil-component type="Button" name="report_button" prop:text="Report this novel" prop:role='["btn", "btn-ghost", "btn-sm", "ic-info"]'></anvil-component>
         </aside>
       </div>
-      <div class="bt-jump" anvil:name="jump"><button type="button" class="ui-btn primary" anvil:on-dom:click="self.jump_click"><i class="ic ic-chat"></i>Note on this line</button></div>
     </div>
   </anvil-block>
 </anvil-form>
