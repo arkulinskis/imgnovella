@@ -1031,7 +1031,7 @@ function NovellaRuntime() {
        It lets go as soon as the reader does something else. Exports never set it. */
     var auto = opts.routeSeq ? opts.routeSeq.slice() : null;
     function routed(kinds) { return auto && auto.length && kinds.indexOf(auto[0].kind) >= 0 ? auto[0] : null; }
-    function walk(fn) { var my = gen; setTimeout(function () { if (my === gen && !destroyed) { auto.shift(); fn(); } }, 700); }
+    function walk(fn) { var my = gen, at = auto[0]; setTimeout(function () { if (my === gen && !destroyed && auto && auto[0] === at) { auto.shift(); fn(); } }, 700); }
     function game(x) {
       st.i--; snapshot(); st.i++;  // Back from the next line returns to just before the game
       setMode('skip', false); setMode('auto', false);
@@ -1041,6 +1041,7 @@ function NovellaRuntime() {
       gameRun = gameShell(el, x, S.accent, function (win) {
         if (gameRun) gameRun.destroy();
         gameRun = null; el.hidden = true;
+        if (auto) { if (auto.length && auto[0].kind === (win ? 'win' : 'lose')) auto.shift(); else auto = null; }   // played by hand first: carry on if it fits the route
         if (x.var) st.vars[x.var] = !!win;
         st.log.push({ who: '', choice: true, text: (x.title || (GAME_META[x.game] || GAME_META.timing)[0]) + (win ? ': won' : ': lost') });
         var to = win ? x.win : x.lose;
