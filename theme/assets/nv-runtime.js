@@ -737,6 +737,7 @@ function NovellaRuntime() {
     var gameRun = null;
     function aud(k) { return k && !TRACKS[k] && !SFX[k] ? resolve(k) : ''; }
     var st = null, back = [], gen = 0, typing = null, mode = { auto: false, skip: false, ctrl: false }, autoT = null, waitT = null, timerT = null, destroyed = false;
+    if (RT.canSpeak()) window.speechSynthesis.getVoices();   // browsers load the list late: ask early
     var talking = null, lang = '';   // talking: the line being read aloud {then: what waits for its end}
 
     /* ---------------- DOM */
@@ -1348,12 +1349,12 @@ function NovellaRuntime() {
         '<label>Text speed</label>' + seg('speed', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast'], ['instant', 'Instant']]) +
         '<label>Auto-play pace</label>' + seg('auto', [[0.6, 'Relaxed'], [1, 'Normal'], [1.8, 'Quick']]) +
         '<label>Text size</label>' + seg('size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]) +
+        (RT.canSpeak() ? '<label>Read aloud</label>' + '<div class="nvp-seg">' + [[false, 'Off'], [true, 'On, a voice for each character']].map(function (o) {
+          return '<button type="button" data-pref="voice" data-val="' + o[0] + '" class="' + (!!p.voice === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>' : '') +
         '<label>Music <output>' + Math.round(p.music * 100) + '%</output></label><input type="range" min="0" max="1" step="0.05" data-vol="music" value="' + p.music + '">' +
         '<label>Sound effects <output>' + Math.round(p.sfx * 100) + '%</output></label><input type="range" min="0" max="1" step="0.05" data-vol="sfx" value="' + p.sfx + '">' +
         (S.depth === true ? '<label>Scene depth</label>' + '<div class="nvp-seg">' + [[true, 'Moves gently'], [false, 'Still']].map(function (o) {
           return '<button type="button" data-pref="depth" data-val="' + o[0] + '" class="' + ((p.depth !== false) === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>' : '') +
-        (RT.canSpeak() ? '<label>Read aloud</label>' + '<div class="nvp-seg">' + [[false, 'Off'], [true, 'On, a voice for each character']].map(function (o) {
-          return '<button type="button" data-pref="voice" data-val="' + o[0] + '" class="' + (!!p.voice === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>' : '') +
         '<label>Skip</label>' + seg('skipAll', [[false, 'Only text I\'ve read'], [true, 'Everything']]) +
         '<div class="nvp-btns"><button type="button" data-act="fullscreen">Full screen</button><button type="button" data-act="forget">Forget my progress</button></div>' +
         '<p class="nvp-keys">Keys: Space / Enter next · Backspace back · H history · A auto · S skip (or hold Ctrl) · Esc menu · 1-9 choose</p></div>', 'settings');
@@ -1379,7 +1380,7 @@ function NovellaRuntime() {
         P.prefs[name] = val === 'true' ? true : val === 'false' ? false : isNaN(+val) ? val : +val;
         persist();
         if (name === 'size') { root.className = root.className.replace(/nvp-size-\w/, 'nvp-size-' + val); }
-        settingsScreen(); return;
+        var y = screen.scrollTop; settingsScreen(); screen.scrollTop = y; return;
       }
       var view = t.closest('[data-view]');
       if (view) { show('<div class="nvp-view" data-act="gallery"><img alt="" src="' + esc(resolve(view.getAttribute('data-view'))) + '"></div>', 'view'); return; }
