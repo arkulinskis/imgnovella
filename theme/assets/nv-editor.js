@@ -578,7 +578,7 @@
       var s = selId && scene(selId);
       if (!s) {
         var st = NVT.stats(D);
-        side.innerHTML = '<div class="ui-card"><h3>Your story map</h3><p class="muted small">Each card is a scene. Lines show where choices lead. Drag cards to arrange them; tap one to see it here, double-tap to write it.</p>' +
+        side.innerHTML = '<div class="ui-card"><h3>Your story map</h3><p class="muted small">' + (map3d ? 'Each picture is a scene, each lantern an ending. Drag to turn the story, click a scene to see it here. Dark pictures are scenes you haven\'t playtested yet.' : 'Each card is a scene. Lines show where choices lead. Drag cards to arrange them; tap one to see it here, double-tap to write it.') + '</p>' +
           '<div class="mp-stats"><div><b>' + st.scenes + '</b><span>scenes</span></div><div><b>' + st.choices + '</b><span>choices</span></div><div><b>' + st.endings + '</b><span>endings</span></div>' +
           '<div><b>' + st.words + '</b><span>words</span></div><div><b>' + st.lines + '</b><span>lines</span></div><div><b>~' + st.minutes + '</b><span>min read</span></div></div></div>' +
           '<div class="ui-card"><h3>Tips</h3><ul class="cheat" style="padding-left:18px;margin:0">' +
@@ -995,7 +995,7 @@
         '<label class="ui-check"><input type="checkbox" data-bind="settings.choice_stats" data-type="bool"' + (set.choice_stats !== false ? ' checked' : '') + '> After each choice, show readers how others chose ("38% of readers chose this", once 5 readers have chosen there)</label>' +
         '<label class="ui-check"><input type="checkbox" data-bind="settings.embed" data-type="bool" data-rr' + (set.embed ? ' checked' : '') + '> Let other websites show this novel (your blog, your portfolio, a jam page). It plays inside their page, with a link back to you.</label>' +
         (set.embed ? (st.status === 'draft' ? '<p class="ui-hint">You get the code to paste here once the novel is published.</p>' :
-          '<label class="ui-field"><span>Paste this into the other page</span><textarea readonly rows="3" data-embed-code class="em-code">' + esc(ED.embedCode(st.slug, st.title)) + '</textarea></label><div class="ui-row"><button class="ui-btn" data-a="copy-embed">' + UI.icon('copy') + 'Copy the code</button></div><p class="ui-hint">Switching this on or off counts from the next time you publish changes.</p>') : '') +
+          '<label class="ui-field"><span>Paste this into the other page</span><textarea readonly rows="3" data-embed-code class="em-code">' + esc(ED.embedCode(st.slug, st.title)) + '</textarea></label><div class="ui-row"><button class="ui-btn" data-a="copy-embed">' + UI.icon('copy') + 'Copy the code</button></div><p class="ui-hint">Switching it off and saving stops the novel on every other page at once.</p>') : '') +
         '<div class="ui-row"><button class="ui-btn primary" data-a="publish">' + UI.icon('globe') + (st.status === 'draft' ? 'Publish…' : 'Publish changes…') + '</button>' +
         (st.status === 'draft' ? '' : '<button class="ui-btn" data-a="unpublish">Unpublish</button>') + '</div></div>' +
         '<div class="ui-card ui-stack danger-zone"><h3>Danger zone</h3><p class="muted small">Deleting removes the novel, its pictures, likes and stats. Downloaded copies keep working.</p>' +

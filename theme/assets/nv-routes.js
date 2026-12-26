@@ -154,7 +154,7 @@
     function draw() {
       D = env.data(); S = env.info();
       if (!body.querySelector('.rr')) {
-        body.innerHTML = '<div class="rr"><header class="rr-top"><div><h2>Where your story goes</h2><p>A thousand test readers play your draft, right here in your browser. They follow your conditions, win and lose the mini-games and take every kind of turn. Ribbons are as thick as the crowd that took them.</p></div><div data-rr-head></div></header>' +
+        body.innerHTML = '<div class="rr"><header class="rr-top"><div><h2>Where your story goes</h2><p>A thousand test readers play your draft, right here in your browser. They follow your conditions, win and lose the mini-games and take every kind of turn. Ribbons are as thick as the crowd that took them. Dark pictures are scenes you haven\'t playtested yourself.</p></div><div data-rr-head></div></header>' +
           '<div class="n3-host" data-n3></div><div class="rr-pick" data-rr-pick></div>' +
           '<section><h3>Endings</h3><div data-rr-ends></div></section><section><h3>Worth a look</h3><div data-rr-bad></div></section>' +
           '<div class="rr-two"><section><h3>Where readers stop</h3><div data-rr-stop></div></section><section><h3>Not playtested by you yet</h3><div data-rr-cov></div></section></div>' +

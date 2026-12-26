@@ -103,10 +103,13 @@ p.rr-way { padding: 0; color: var(--c-muted); }
 .rr-more summary { cursor: pointer; font-weight: 700; color: var(--c-brand-text); min-height: 28px; margin-bottom: 8px; }
 
 /* ---- Settings: open columns instead of five boxes */
-.set-grid { display: block; columns: 2 420px; column-gap: clamp(32px, 5vw, 72px); }
-.set-grid > .ui-card { break-inside: avoid; background: none; border: 0; border-radius: 0; box-shadow: none; padding: 4px 0 40px; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.set-grid > .ui-card::before, .set-grid > .ui-card::after { content: none; }
-.set-grid > .ui-card > h3 { font-size: 1.35rem; }
+.ed .set-grid { display: block; columns: 2 420px; column-gap: clamp(32px, 5vw, 72px); }
+
+.ed .set-grid > .ui-card { break-inside: avoid; background: none; border: 0; border-radius: 0; box-shadow: none; padding: 4px 0 40px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+.ed .set-grid > .ui-card::before, .ed .set-grid > .ui-card::after { content: none; }
+
+.ed .set-grid > .ui-card > h3 { font-size: 1.35rem; }
 
 /* ---- landing: open sections (its palette and hero stay in the form's own style block) */
 .lpc-root .lx-story { padding: 84px 0 40px; }
@@ -163,6 +166,7 @@ p.rr-way { padding: 0; color: var(--c-muted); }
 .px-hero p { font-size: 1.1rem; color: var(--c-muted); margin: 0; max-width: 60ch; }
 .px-table { width: 100%; border-collapse: collapse; }
 .px-table th, .px-table td { text-align: left; padding: 15px 16px 15px 0; border-top: 1px solid color-mix(in srgb, var(--c-ink) 14%, transparent); vertical-align: top; font-weight: 500; }
+.px-table thead td { border: 0; }
 .px-table thead th { border: 0; font: 600 1.4rem/1.2 var(--font-display); }
 .px-table tbody th { color: var(--c-muted); width: 34%; }
 .px-table td:last-child { font-weight: 700; }
@@ -173,3 +177,16 @@ p.rr-way { padding: 0; color: var(--c-muted); }
 .px-form { display: grid; gap: 12px; justify-items: start; max-width: 520px; }
 .px-form .ui-field { width: 100%; }
 @media (min-width: 860px) { .px-buy { grid-template-columns: 1fr 1fr; } }
+
+.lpc-root .nv-cover-badge .ui-badge, .lpc-root .nv-cover-badge .anvil-label { background: #172554; color: #F4F7FF; border-color: #172554; }
+
+/* ---- Guide, Studio, Play: open rows instead of boxes */
+.gd .cards { gap: 0 clamp(24px, 4vw, 48px); }
+.gd .cards > .ui-card, .pl-info > .ui-card, .sd-stats > .ui-card { background: none; border: 0; border-top: 1px solid color-mix(in srgb, var(--c-ink) 14%, transparent); border-radius: 0; box-shadow: none; padding: 16px 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.gd .cards > .ui-card::before, .pl-info > .ui-card::before, .sd-stats > .ui-card::before { content: none; }
+.sd-stats { gap: 0 clamp(16px, 3vw, 40px); }
+.sd-stats > .ui-card { padding: 14px 0; }
+.sd-acts { flex-wrap: wrap; }
+.sd-nums, .sd-nums .anvil-label-text { white-space: normal !important; }
+.ui-card.sd-plan { background: none; border: 0; border-top: 1px solid color-mix(in srgb, var(--c-ink) 14%, transparent); border-radius: 0; box-shadow: none; padding: 22px 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.ui-card.sd-plan::before { content: none; }

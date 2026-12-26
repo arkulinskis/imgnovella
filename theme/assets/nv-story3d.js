@@ -172,11 +172,12 @@
         hemi.intensity = dark ? 1.35 : 1.9;
       }
       function inPath(l) { if (!path) return false; for (var k = 0; k + 1 < path.length; k++) if (path[k] === l.a && path[k + 1] === l.b) return true; return false; }
+      var walked = links.some(function (l) { return l.share > 0; });   // false: no test readers yet, all ribbons alike
       function makeRibbons() {
         var SEG = links.length > 220 ? 14 : 28, SIDE = 7, pos = [], nor = [], cl = [], idx = [], c, fr, r;
         links.forEach(function (l, li) {
-          var on = inPath(l); c = path ? (on ? tint.lit : tint.idle) : l.share > 0 ? tint.link : tint.idle;
-          var back = graph.nodes[byId[l.b]].tier <= graph.nodes[byId[l.a]].tier; r = on ? 0.05 : path ? 0.01 : (0.008 + 0.05 * Math.sqrt(l.share)) * (back ? 0.42 : 1); if (back && !on) c = c.clone().lerp(tint.idle, 0.55);
+          var on = inPath(l); c = path ? (on ? tint.lit : tint.idle) : l.share > 0 || !walked ? tint.link : tint.idle;
+          var back = graph.nodes[byId[l.b]].tier <= graph.nodes[byId[l.a]].tier; r = on ? 0.05 : path ? 0.01 : (walked ? 0.008 + 0.05 * Math.sqrt(l.share) : 0.026) * (back ? 0.42 : 1); if (back && !on) c = c.clone().lerp(tint.idle, 0.55);
           fr = curves[li].computeFrenetFrames(SEG, false); var base = pos.length / 3, p = new V();
           for (var s = 0; s <= SEG; s++) {
             curves[li].getPointAt(s / SEG, p); var nn = fr.normals[s], bb = fr.binormals[s];
@@ -232,7 +233,7 @@
         shown = Math.min(L.tiers, max);
         var len = (shown - 1) * STEP + 1.5, thick = L.radius * 2 + 1.7, tan = Math.tan(cam.fov * Math.PI / 360);
         var needH = axisX ? thick : len + 0.5, needW = axisX ? len : thick;
-        dist = Math.max(needH / 2 / tan, needW / 2 / tan / asp) + L.radius * 0.62 + 0.4;
+        dist = Math.max(needH / 2 / tan, needW / 2 / tan / asp) + L.radius * 0.36 + 0.3;
         cam.position.set(0, axisX ? dist * 0.1 : dist * 0.16, dist); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
         limit(); el.classList.toggle('n3-long', L.tiers > shown); if (o.onLong) o.onLong(L.tiers > shown);
       }
