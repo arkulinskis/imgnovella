@@ -73,6 +73,8 @@ around them with an offset instead of whole files.
   Server: `BetaNotes.py` (tables beta_links, beta_notes), `Embed.py` (/embed/<slug>, strict CSP), `Lifetime.py` (table
   lifetime_purchases), `stories.scene_counts` (where readers stop). `plan_of` in common.py = admin Pro, or bought while payments are on.
   Runtime options `onLine`, `onScene`, `routeSeq`; depth only when the novel's settings turn it on. Test data: `tools/ui/seed.js`.
+- **Read aloud (2026-12):** `RT.speak` / `RT.langOf` / `RT.VOICES` in nv-runtime.js (speechSynthesis, reader's pref `P.prefs.voice`, off by default);
+  `chars[].voice` is saved by `Stories._char` and written as `voice=` on `!char` lines. The keys live in both RT.VOICES and NovellaScript.VOICES.
 <!-- /NOTES -->
 
 ## Pages (`client_code/router.py`)

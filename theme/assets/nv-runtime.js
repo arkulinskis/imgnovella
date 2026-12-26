@@ -673,6 +673,51 @@ function NovellaRuntime() {
   }
   RT.inkFor = inkFor;
 
+  /* ================================================================== read aloud: the device's own voices (speechSynthesis).
+     Off until the reader turns it on. A character's voice = char.voice (RT.VOICES), or a steady automatic one. */
+  var VOICES = { '': ['Automatic'], deep: ['Deep', 0.55, 0.92], low: ['Low', 0.8, 1], high: ['High', 1.3, 1], child: ['Child', 1.7, 1.08],
+    old: ['Old and slow', 0.75, 0.78], quick: ['Quick', 1.1, 1.25], robot: ['Robot', 0.1, 0.95], silent: ['Never read aloud'] };
+  RT.VOICES = VOICES;
+  RT.canSpeak = function () { return !!(window.speechSynthesis && window.SpeechSynthesisUtterance); };
+  /* the language of a text, from its letters and, for Latin letters, its small words; '' = can't tell */
+  RT.langOf = function (text) {
+    var t = String(text || '').toLowerCase();
+    if (/[぀-ヿ]/.test(t)) return 'ja';
+    if (/[가-힯]/.test(t)) return 'ko';
+    if (/[一-鿿]/.test(t)) return 'zh';
+    if (/[Ѐ-ӿ]/.test(t)) return /[іїєґ]/.test(t) ? 'uk' : 'ru';
+    var small = { en: 'the and you is it of to that was my', fr: 'le les et vous est une je pas dans que des', es: 'el los y que es una no por con las está',
+      it: 'il che di è una non per sono gli della', de: 'der die und ist das nicht ich ein du mit', lv: 'un ir es tu ka nav bet kas ar no', pt: 'o que não é uma você os para com um' };
+    var words = t.split(/[^a-zà-ɏ]+/), best = '', top = 1;
+    Object.keys(small).forEach(function (l) {
+      var set = small[l].split(' '), k = words.filter(function (w) { return set.indexOf(w) >= 0; }).length;
+      if (k > top) { top = k; best = l; }
+    });
+    return best;
+  };
+  /* say one line. who = {i: place in the cast (-1 = narrator), voice}. then(problem) once: at the end, or with an error code. */
+  RT.speak = function (text, lang, who, then) {
+    var kind = VOICES[who.voice] ? who.voice : '', i = who.i, called = false, slow;
+    function end(problem) { if (called) return; called = true; clearTimeout(slow); if (then) then(problem || ''); }
+    RT.hush();
+    text = String(text || '').replace(/\s+/g, ' ').trim();
+    if (kind === 'silent' || !/[^\s.…!?*,'"-]/.test(text)) { setTimeout(end, 0); return; }
+    var u = new window.SpeechSynthesisUtterance(text), all = window.speechSynthesis.getVoices();
+    var fit = all.filter(function (v) { return v.lang.toLowerCase().replace('_', '-').split('-')[0] === lang; });
+    var near = fit.filter(function (v) { return v.localService; });
+    if (near.length) fit = near;    // voices on this device first: nothing is sent anywhere
+    if (fit.length) u.voice = fit[(i + 1) % fit.length];
+    u.lang = u.voice ? u.voice.lang : lang;
+    u.pitch = kind ? VOICES[kind][1] : i < 0 ? 1 : [1.15, 0.85, 1.3, 0.7, 1, 1.45][i % 6];
+    u.rate = kind ? VOICES[kind][2] : 1;
+    u.onend = function () { end(''); };
+    u.onerror = function (e) { end(e.error === 'canceled' || e.error === 'interrupted' ? 'stopped' : e.error || 'failed'); };
+    slow = setTimeout(function () { end('slow'); }, 5000 + text.length * 160 / u.rate);   // some browsers never report the end
+    RT._u = u;                      // keep it alive: Chrome drops the end event of a collected utterance
+    window.speechSynthesis.speak(u);
+  };
+  RT.hush = function () { if (RT.canSpeak() && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) window.speechSynthesis.cancel(); };
+
   RT.mount = function (host, story, opts) {
     opts = opts || {};
     story = story || {};
@@ -692,6 +737,7 @@ function NovellaRuntime() {
     var gameRun = null;
     function aud(k) { return k && !TRACKS[k] && !SFX[k] ? resolve(k) : ''; }
     var st = null, back = [], gen = 0, typing = null, mode = { auto: false, skip: false, ctrl: false }, autoT = null, waitT = null, timerT = null, destroyed = false;
+    var talking = null, lang = '';   // talking: the line being read aloud {then: what waits for its end}
 
     /* ---------------- DOM */
     var root = document.createElement('div');
@@ -828,12 +874,33 @@ function NovellaRuntime() {
     /* ---------------- running the story */
     function scene() { return scenes[st.scene]; }
     function clearTimers() {
-      gen++;
+      gen++; hush();
       [autoT, waitT, timerT].forEach(function (t) { if (t) clearTimeout(t); });
       autoT = waitT = timerT = null;
       if (typing) { cancelAnimationFrame(typing.raf); typing = null; }
       $('[data-timer]').hidden = true;
       if (gameRun) { gameRun.destroy(); gameRun = null; $('[data-game]').hidden = true; }
+    }
+    /* read aloud (P.prefs.voice): one line at a time; the next line, a menu or leaving stops it */
+    function language() {
+      if (!lang) {
+        var all = [];
+        (story.scenes || []).forEach(function (s) { (s.steps || []).forEach(function (x) { if (x.t === 'say' && all.length < 400) all.push(x.text || ''); }); });
+        lang = RT.langOf(all.join(' ')) || (navigator.language || 'en').split('-')[0].toLowerCase();
+      }
+      return lang;
+    }
+    function hush() { if (talking) { talking = null; RT.hush(); } }
+    function readAloud(text, id) {
+      hush();
+      if (!P.prefs.voice || mode.skip || !RT.canSpeak()) return;
+      var me = talking = { then: null }, c = chars[id];
+      RT.speak(text, language(), { i: c ? (story.chars || []).indexOf(c) : -1, voice: c && c.voice || '' }, function (problem) {
+        if (talking !== me) return;
+        talking = null;
+        if (problem && problem !== 'stopped' && problem !== 'slow') { P.prefs.voice = false; persist(); toast('This device could not read aloud, so it is off again'); }
+        if (me.then) me.then();
+      });
     }
     function snapshot() { back.push(JSON.stringify(st)); if (back.length > 120) back.shift(); }
     function goScene(id) {
@@ -924,6 +991,7 @@ function NovellaRuntime() {
       nm.textContent = name; nm.hidden = !name;
       nm.style.setProperty('--who', c ? c.color : 'var(--acc)'); nm.style.setProperty('--who-ink', inkFor(c ? c.color : '#ff4f8b'));
       box.classList.toggle('narration', !c);
+      readAloud(RT.plain(x.text, st.vars), c ? x.who : '');
       var el = $('[data-text]');
       el.innerHTML = m.html;
       var spans = el.querySelectorAll('.nvp-c'), lineKey = st.scene + ':' + (x.k || st.i);
@@ -939,6 +1007,7 @@ function NovellaRuntime() {
         reveal(spans.length); typing = null;
         $('[data-ctc]').classList.add('on');
         if (mode.skip) { autoT = setTimeout(function () { if (my === gen) advance(); }, 45); }
+        else if (mode.auto && talking) talking.then = function () { if (my === gen && mode.auto && !typing) autoT = setTimeout(function () { if (my === gen) advance(); }, 500 / (P.prefs.auto || 1)); };
         else if (mode.auto) { autoT = setTimeout(function () { if (my === gen) advance(); }, (900 + m.count * 38) / (P.prefs.auto || 1)); }
       }
       if (instant) { done(); return true; }
@@ -1140,6 +1209,7 @@ function NovellaRuntime() {
       mode[m] = on == null ? !mode[m] : !!on;
       var b = root.querySelector('[data-q="' + m + '"]');
       if (b) b.classList.toggle('on', mode[m]);
+      if (m === 'skip' && mode.skip) hush();
       root.classList.toggle('nvp-skipping', mode.skip);
       if (mode[m] && !typing && st && screen.hidden && choicesEl.hidden && !box.hidden) {
         if (autoT) clearTimeout(autoT);
@@ -1149,6 +1219,7 @@ function NovellaRuntime() {
 
     /* ---------------- screens (title, menu, save/load, history, endings, gallery, map, settings) */
     function show(html, cls) {
+      hush();
       screen.className = 'nvp-screen scr-' + (cls || 'menu');
       screen.innerHTML = html; screen.hidden = false;
       var f = screen.querySelector('button.pri, button');
@@ -1281,6 +1352,8 @@ function NovellaRuntime() {
         '<label>Sound effects <output>' + Math.round(p.sfx * 100) + '%</output></label><input type="range" min="0" max="1" step="0.05" data-vol="sfx" value="' + p.sfx + '">' +
         (S.depth === true ? '<label>Scene depth</label>' + '<div class="nvp-seg">' + [[true, 'Moves gently'], [false, 'Still']].map(function (o) {
           return '<button type="button" data-pref="depth" data-val="' + o[0] + '" class="' + ((p.depth !== false) === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>' : '') +
+        (RT.canSpeak() ? '<label>Read aloud</label>' + '<div class="nvp-seg">' + [[false, 'Off'], [true, 'On, a voice for each character']].map(function (o) {
+          return '<button type="button" data-pref="voice" data-val="' + o[0] + '" class="' + (!!p.voice === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>' : '') +
         '<label>Skip</label>' + seg('skipAll', [[false, 'Only text I\'ve read'], [true, 'Everything']]) +
         '<div class="nvp-btns"><button type="button" data-act="fullscreen">Full screen</button><button type="button" data-act="forget">Forget my progress</button></div>' +
         '<p class="nvp-keys">Keys: Space / Enter next · Backspace back · H history · A auto · S skip (or hold Ctrl) · Esc menu · 1-9 choose</p></div>', 'settings');

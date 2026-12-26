@@ -17,7 +17,7 @@ Built on [Anvil](https://anvil.works).
   transitions, CG illustrations, built-in music moods and sound effects or the creator's own audio, **10 mini-games**, timed choices, locked choices with hints,
   rollback (Back / Backspace / scroll up), History, Auto and Skip (read text only, or hold Ctrl), 6 save slots + autosave,
   endings collection, a Gallery of unlocked CGs, a Story map to replay from any scene found, text speed / size / volume settings,
-  full screen and keyboard shortcuts. Saves and progress live in the reader's browser.
+  full screen, keyboard shortcuts and **Read aloud** (off by default: the device's own voices, one per character, chosen in Cast). Saves and progress live in the reader's browser.
 - **Share this ending:** a spoiler-free picture with how rare the ending is (from 5 readers).
 - Likes (signed in), share link, "you found X of Y endings", how readers' endings split, "More by" the creator, Report.
 - **How readers chose:** after a pick, "38% of readers chose this" (once 5 readers have chosen in that scene; the creator can

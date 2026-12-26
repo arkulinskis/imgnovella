@@ -190,3 +190,6 @@ p.rr-way { padding: 0; color: var(--c-muted); }
 .sd-nums, .sd-nums .anvil-label-text { white-space: normal !important; }
 .ui-card.sd-plan { background: none; border: 0; border-top: 1px solid color-mix(in srgb, var(--c-ink) 14%, transparent); border-radius: 0; box-shadow: none; padding: 22px 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .ui-card.sd-plan::before { content: none; }
+.cast-voice { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.cast-voice label { display: flex; gap: 10px; align-items: center; font-weight: 600; }
+.cast-voice select { width: auto; min-height: 40px; padding-block: 4px; }

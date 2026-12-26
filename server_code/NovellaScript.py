@@ -84,6 +84,9 @@ def _empty(v):
     return v is None or v == "" or v == []
 
 
+VOICES = ("deep", "low", "high", "child", "old", "quick", "robot", "silent")   # RT.VOICES in nv-runtime.js
+
+
 def attrs(d, order=(), skip=()):
     keys = [k for k in order if k in d] + sorted(k for k in d if k not in order)
     return " ".join("%s=%s" % (k, val(d[k])) for k in keys if k not in skip and not _empty(d[k]))
@@ -150,7 +153,7 @@ def to_script(data, meta=None, assets=None):
         out.append("!settings " + attrs(st, ("orientation", "textbox", "font", "accent", "cps")))
     out.append("")
     for c in data.get("chars") or []:
-        out.append("!char " + attrs({"id": c.get("id"), "name": c.get("name"), "color": c.get("color")}, ("id", "name", "color")))
+        out.append("!char " + attrs({"id": c.get("id"), "name": c.get("name"), "color": c.get("color"), "voice": c.get("voice")}, ("id", "name", "color", "voice")))
         for p in c.get("poses") or []:
             out.append("!pose " + attrs({"char": c.get("id"), "name": p.get("name"), "img": p.get("img")}, ("char", "name", "img")))
     for v in data.get("vars") or []:
@@ -319,6 +322,10 @@ def parse(text):
                     if not kv.get("id"):
                         raise _Err("!char needs id=")
                     c: dict = {"id": str(kv["id"]), "name": kv.get("name") or str(kv["id"]), "color": kv.get("color") or "", "poses": []}
+                    if kv.get("voice"):
+                        if kv["voice"] not in VOICES:
+                            raise _Err("voice=%s is not one of: %s" % (kv["voice"], ", ".join(VOICES)))
+                        c["voice"] = kv["voice"]
                     chars[c["id"]] = c
                     data["chars"].append(c)
                 elif kind == "pose":
@@ -692,6 +699,7 @@ with the ImgNovella connector). It always arrives as a NEW draft: the original n
   accent #rrggbb, cps = letters per second (0 = instant), credits="...", title_img=<picture>, title_music=<track>,
   branding true|false, choice_stats true|false. Leave settings alone unless asked.
 - A character named "[player]" shows the reader's own name. Character colours are #rrggbb.
+- Optional voice= on !char, for readers who turn on Read aloud: deep, low, high, child, old, quick, robot, silent. Without it the app picks one.
 - var types: number, flag (true/false), text.
 
 ## Scenes

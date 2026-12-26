@@ -830,12 +830,15 @@
       return n;
     }
     function drawCast(body) {
-      body.innerHTML = '<div class="ui-page-head"><div><h2 style="margin:0">Cast</h2><p class="muted">Characters, their name colour and a picture for each expression. Use <code>[player]</code> in a name to show the reader\'s name.</p></div>' +
+      body.innerHTML = '<div class="ui-page-head"><div><h2 style="margin:0">Cast</h2><p class="muted">Characters, their name colour and a picture for each expression. Use <code>[player]</code> in a name to show the reader\'s name. Readers can turn on Read aloud in the player\'s Settings: each character then speaks with their own voice.</p></div>' +
         '<div class="ui-row"><button class="ui-btn" data-a="cast-starter">' + UI.icon('sparkle') + 'Add from the starter cast</button><button class="ui-btn primary" data-a="char-add">' + UI.icon('plus') + 'New character</button></div></div>' +
         ((D.chars || []).length ? '<div class="cast">' + D.chars.map(function (c, ci) {
           var p = 'chars.' + ci + '.';
           return '<div class="ui-card"><div class="cast-head"><input type="color" data-bind="' + p + 'color" value="' + esc(c.color) + '" aria-label="Name colour">' +
             '<input type="text" data-bind="' + p + 'name" maxlength="40" value="' + esc(c.name) + '" aria-label="Name"><button class="ui-btn ghost icon" data-a="char-del" data-i="' + ci + '" aria-label="Delete character">' + UI.icon('trash') + '</button></div>' +
+            '<div class="cast-voice"><label>Voice <select data-bind="' + p + 'voice">' + Object.keys(NV.VOICES).map(function (v) {
+              return '<option value="' + v + '"' + ((c.voice || '') === v ? ' selected' : '') + '>' + NV.VOICES[v][0] + '</option>'; }).join('') + '</select></label>' +
+              (NV.canSpeak() ? '<button class="ui-btn ghost sm" data-a="char-hear" data-i="' + ci + '">' + UI.icon('play') + 'Listen</button>' : '') + '</div>' +
             '<p class="small muted" style="margin:8px 0 0">Used in ' + UI.plural(usesOfChar(c.id), 'line or step', 'lines or steps') + '.</p>' +
             '<div class="poses">' + (c.poses || []).map(function (ps, pi) {
               var pp = p + 'poses.' + pi + '.';
@@ -1299,6 +1302,14 @@
         case 'char-add': {
           D.chars.push({ id: NVT.uid('c'), name: 'New character', color: ACCENTS[D.chars.length % ACCENTS.length], poses: [] });
           change(); drawTab(); break;
+        }
+        case 'char-hear': {
+          var hc = D.chars[i], said = '', all = [];
+          D.scenes.forEach(function (o) { (o.steps || []).forEach(function (x) { if (x.t === 'say') { all.push(x.text || ''); if (!said && x.who === hc.id) said = NV.plain(x.text, { player: 'Aki' }); } }); });
+          if (hc.voice === 'silent') { UI.toast('This character is never read aloud'); break; }
+          NV.speak(said || 'Hello, I am ' + NV.plain(hc.name, { player: 'Aki' }) + '.', NV.langOf(all.join(' ')) || (navigator.language || 'en').split('-')[0], { i: i, voice: hc.voice || '' },
+            function (problem) { if (problem && problem !== 'stopped' && problem !== 'slow') UI.toast('This device could not read it aloud (' + problem + ')'); });
+          break;
         }
         case 'char-del': {
           var ch = D.chars[i], used = usesOfChar(ch.id);

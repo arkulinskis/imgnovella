@@ -15,6 +15,7 @@ import anvil.tables as tables
 
 from . import common as C
 from . import DemoData
+from . import NovellaScript
 
 GENRES = ["Romance", "Mystery", "Fantasy", "Sci-fi", "Slice of life", "Comedy", "Drama", "Horror", "Adventure"]
 RATINGS = ["Everyone", "Teen", "Mature"]
@@ -146,8 +147,11 @@ def _char(ch):
     for p in (ch.get("poses") or [])[:24]:
         if isinstance(p, dict) and _s(p.get("name"), 40):
             poses.append({"name": _s(p.get("name"), 40), "img": _field(p.get("img"), "img")})
-    return {"id": ch["id"], "name": _s(ch.get("name"), 40) or "Someone", "color": ch.get("color") if HEX.match(str(ch.get("color") or "")) else "#ff4f8b",
-            "poses": poses}
+    out = {"id": ch["id"], "name": _s(ch.get("name"), 40) or "Someone", "color": ch.get("color") if HEX.match(str(ch.get("color") or "")) else "#ff4f8b",
+           "poses": poses}
+    if ch.get("voice") in NovellaScript.VOICES:   # how "Read aloud" sounds; left out = automatic
+        out["voice"] = ch["voice"]
+    return out
 
 
 def _var(v):

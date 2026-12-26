@@ -475,6 +475,14 @@ assert off_stage(probe) == {("a", 1, "m"), ("c", 1, "m")}, off_stage(probe)
 
 # ---------------------------------------------------------------------------------- Claude: story scripts, import, API keys, MCP
 NS = M["NovellaScript"]
+# a character's Read aloud voice: saved, written in the script and read back; an unknown one is left out on save, an error in a script
+assert M["Stories"]._char({"id": "m", "name": "M", "voice": "deep"})["voice"] == "deep"
+assert "voice" not in M["Stories"]._char({"id": "m", "name": "M", "voice": "<b>"}) and "voice" not in M["Stories"]._char({"id": "m"})
+_v = NS.to_script({"start": "a", "chars": [{"id": "m", "name": "M", "color": "#ff4f8b", "voice": "old", "poses": []}], "scenes": [{"id": "a", "steps": []}]}, {})
+assert "voice=old" in _v and NS.parse(_v)[0]["chars"][0]["voice"] == "old", _v
+assert NS.parse(_v.replace("voice=old", "voice=loud"))[2], "unknown voice should be reported"
+_rt = (PROJECT / "theme" / "assets" / "nv-runtime.js").read_text(encoding="utf-8")
+assert all((" %s: [" % k) in _rt for k in NS.VOICES), "NovellaScript.VOICES and RT.VOICES differ"
 assert M["NovellaToolSource"].SOURCE == (PROJECT / "server_code" / "NovellaScript.py").read_bytes().decode("utf-8").replace("\r\n", "\n"), \
     "novella.py in the Claude zip is stale: run python -I tools/novella_tool.py"
 
