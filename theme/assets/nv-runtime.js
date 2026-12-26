@@ -999,7 +999,7 @@ function NovellaRuntime() {
       var seenBefore = !!P.lines[lineKey];
       P.lines[lineKey] = 1; persist();
       $('[data-ctc]').classList.remove('on');
-      var speed = { slow: 22, normal: S.cps || 45, fast: 110, instant: 0 }[P.prefs.speed] || (S.cps || 45);
+      var speed = P.prefs.speed === 'instant' ? 0 : { slow: 22, fast: 110 }[P.prefs.speed] || S.cps || 45;
       if (mode.skip && !seenBefore && !P.prefs.skipAll && !mode.ctrl) setMode('skip', false);
       var instant = !speed || mode.skip;
       var shown = 0, start = performance.now(), hold = 0, my = gen, at = st.i;
