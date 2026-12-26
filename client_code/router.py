@@ -17,6 +17,7 @@ PAGES = {
     "auth": ("guest", "Sign in"),
     "discover": (None, "Discover"),
     "play": (None, "Play"),
+    "beta": (None, "Beta reading"),
     "guide": (None, "Guide"),
     "pro": (None, "ImgNovella Pro"),
     "studio": ("user", "Your studio"),
@@ -45,6 +46,9 @@ def _form(name):
     if name == "play":
         from .Pages.Play import Play
         return Play
+    if name == "beta":
+        from .Pages.Beta import Beta
+        return Beta
     if name == "guide":
         from .Pages.Guide import Guide
         return Guide

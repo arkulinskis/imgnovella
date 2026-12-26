@@ -15,16 +15,22 @@ class Player(PlayerTemplate):
         self._hooks = {}
         super().__init__(**properties)
 
-    def play(self, data, storage_key, title="", author="", on_start=None, on_ending=None, on_choice=None, choice_pcts=None):
-        """choice_pcts: {choice id: percent of readers} for "38% of readers chose this" after each pick (or None)."""
+    def play(self, data, storage_key, title="", author="", on_start=None, on_ending=None, on_choice=None, choice_pcts=None,
+             on_scene=None, on_line=None):
+        """choice_pcts: {choice id: percent of readers} for "38% of readers chose this" after each pick (or None).
+        on_scene(scene id) at every scene; on_line({scene, k, who, text}) at every line shown (beta notes)."""
         self.stop()
-        self._hooks = {"start": on_start, "ending": on_ending, "choice": on_choice}
+        self._hooks = {"start": on_start, "ending": on_ending, "choice": on_choice, "scene": on_scene, "line": on_line}
         opts = nv.js_value({"storageKey": storage_key, "meta": {"title": title, "author": author}, "branding": False,
                             "choicePcts": choice_pcts or {}})
         opts.resolve = window.NVT.img
         opts.onStart = self._started
         opts.onEnding = self._ended
         opts.onChoice = self._chose
+        if on_scene:
+            opts.onScene = self._entered
+        if on_line:
+            opts.onLine = self._line
         self.player = window.NV.mount(self.dom_nodes["host"], nv.js_value(data), opts)
 
     def _started(self, *args):
@@ -41,6 +47,16 @@ class Player(PlayerTemplate):
         fn = self._hooks.get("choice")
         if fn:
             fn(choice_id)
+
+    def _entered(self, scene_id=None, *args):
+        fn = self._hooks.get("scene")
+        if fn and scene_id:
+            fn(str(scene_id))
+
+    def _line(self, line=None, *args):
+        fn = self._hooks.get("line")
+        if fn and line is not None:
+            fn(nv.py_value(line))
 
     def stop(self):
         if self.player is not None:

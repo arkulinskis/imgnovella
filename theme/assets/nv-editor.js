@@ -153,7 +153,7 @@
     scenes.forEach(function (s) { byId[s.id] = s; });
     var player = NV.mount(host, data, {
       resolve: NVT.img, storageKey: 'draft-' + meta.slug, meta: { title: meta.title, author: meta.author }, branding: false,
-      startScene: startScene || null, route: meta.route || null,
+      startScene: startScene || null, routeSeq: meta.routeSeq || null,
       onScene: function (id) { NVT.covAdd(meta.slug, id); wrap.querySelector('[data-now]').textContent = byId[id] ? byId[id].name : id; },
       onEnding: function (id) { NVT.covAdd(meta.slug, id, true); }
     });
@@ -240,8 +240,12 @@
     var m = UI.modal('<div data-gh style="min-height:380px;display:grid;place-items:center"></div>', { onclose: function () { if (run) run.destroy(); } });
     var run = NV.playGame(m.el.querySelector('[data-gh]'), x, accent, function (win) { UI.toast(win ? 'You won! (In the story: ' + (x.win ? 'goes to the "win" scene' : 'carries on') + ')' : 'You lost. (In the story: ' + (x.lose ? 'goes to the "lose" scene' : 'carries on') + ')', win ? 'ok' : ''); m.close(); });
   };
-  ED.copy = function (text) {
-    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { UI.toast('Link copied', 'ok'); }, function () { UI.toast('Select the link and copy it'); });
+  ED.copyText = function (text, said) {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { UI.toast(said, 'ok'); }, function () { UI.toast('Select the text and copy it'); });
+  };
+  ED.copy = function (text) { ED.copyText(text, 'Link copied'); };
+  ED.embedCode = function (slug, title) {
+    return '<iframe src="' + new URL(window.IMG_API + '/embed/' + slug, location.href).href + '" title="' + esc(title) + '" width="420" height="640" style="border:0;border-radius:16px;max-width:100%" allow="fullscreen" loading="lazy"></iframe>';
   };
 
   /* ---------------------------------------------------------------- package & sell */
@@ -319,7 +323,7 @@
 (function () {
   'use strict';
   var esc = UI.esc;
-  var TABS = [['map', 'Map', 'map'], ['write', 'Write', 'edit'], ['cast', 'Cast', 'users'], ['pics', 'Pictures', 'image'], ['sounds', 'Sounds', 'music'], ['vars', 'Variables', 'sliders'], ['routes', 'Routes', 'flag'], ['settings', 'Settings', 'gear']];
+  var TABS = [['map', 'Map', 'map'], ['write', 'Write', 'edit'], ['cast', 'Cast', 'users'], ['pics', 'Pictures', 'image'], ['sounds', 'Sounds', 'music'], ['vars', 'Variables', 'sliders'], ['routes', 'Routes', 'flag'], ['notes', 'Notes', 'chat'], ['settings', 'Settings', 'gear']];
   var POS_LABELS = [['farleft', 'Far left'], ['left', 'Left'], ['center', 'Centre'], ['right', 'Right'], ['farright', 'Far right']];
   var ACCENTS = ['#ff4f8b', '#ff9a3c', '#ffd24a', '#3cc6c0', '#8fe3df', '#8a7ad6', '#5b8def', '#2a2238'];
 
@@ -332,6 +336,20 @@
     var S = null, D = null;  // S = server reply (story, images, limits); D = the story document being edited
     var dirty = false, saving = false, saveT = null, undo = [], redo = [], lastJson = '', lastPush = 0, openCho = {};
     var cam = { x: 0, y: 0, z: 1, fitted: false }, drag = null, pan = null;
+    var part = null;  // what nv-routes.js (Routes, Notes) or the 3D map put on the page: {click(act, el), destroy()}
+    var map3d = false; try { map3d = localStorage.getItem('nved-map3d') === '1'; } catch (e) { /* private window: flat map */ }
+    var lab = ED.lab(function () { return D; });
+    var env = {
+      id: id, lab: lab, data: function () { return D; }, info: function () { return S; }, save: function () { return save(); },
+      selected: function () { return selId; }, select: function (sid) { selId = sid; },
+      write: function (sid, key) {
+        goTab('write', sid);
+        var at = key ? (scene(sid).steps || []).findIndex(function (x) { return x.k === key; }) : -1, row = at >= 0 && view.querySelector('[data-step="' + at + '"]');
+        if (row) { row.scrollIntoView({ block: 'center' }); var box = row.querySelector('textarea, select, input'); if (box) box.focus({ preventScroll: true }); }
+        else if (key) UI.toast('That line was deleted or rewritten since. This is its scene.');
+      },
+      walk: function (route) { ED.playtest(D, { title: S.story.title, slug: S.story.slug, author: ctx.me.name, routeSeq: route }, D.start, afterPlaytest); }
+    };
 
     view.innerHTML = '<div class="ed"><div class="ui-skel" style="height:60px;margin-bottom:14px"></div><div class="ui-skel" style="height:60vh"></div></div>';
 
@@ -467,7 +485,8 @@
       var body = view.querySelector('[data-body]');
       if (!body) return;
       if (selId && sceneIdx(selId) < 0) selId = null;
-      ({ map: drawMap, write: drawWrite, cast: drawCast, pics: drawPics, sounds: drawSounds, vars: drawVars, routes: drawRoutes, settings: drawSettings })[tab](body);
+      if (part) { part.destroy(); part = null; }
+      ({ map: drawMap, write: drawWrite, cast: drawCast, pics: drawPics, sounds: drawSounds, vars: drawVars, routes: drawRoutes, notes: drawNotes, settings: drawSettings })[tab](body);
       setUrl();
     }
     function afterPlaytest() { if (tab === 'routes') drawTab(); }
@@ -476,16 +495,35 @@
     /* ------------------------------------------------------------ MAP */
     var NW = 200, NH = 66;
     function drawMap(body) {
+      if (map3d && D.scenes.length) { drawMap3d(body); return; }
       body.innerHTML = '<div class="mp"><div class="mp-canvas" data-canvas><svg data-svg aria-label="Story map"><g data-world></g></svg>' +
         '<div class="mp-tools"><button class="ui-btn primary" data-a="scene-new">' + UI.icon('plus') + 'Scene</button>' +
         '<button class="ui-btn" data-a="tidy" title="Arrange scenes in rows">' + UI.icon('grid') + 'Tidy up</button>' +
         '<button class="ui-btn icon" data-a="zoom-out" aria-label="Zoom out">−</button><button class="ui-btn icon" data-a="zoom-in" aria-label="Zoom in">' + UI.icon('plus') + '</button>' +
-        '<button class="ui-btn" data-a="fit">Fit</button></div>' +
+        '<button class="ui-btn" data-a="fit">Fit</button><button class="ui-btn" data-a="map-3d">' + UI.icon('box') + 'Turn in 3D</button></div>' +
         '<div class="mp-legend"><span><i></i>choice</span><span><i class="n"></i>then</span><span><i class="j"></i>jump</span><span><i class="g"></i>game</span></div></div>' +
         '<aside class="mp-side" data-side></aside></div>';
       if (!cam.fitted) { fitMap(); cam.fitted = true; }
       renderWorld(); drawSide();
     }
+    /* The same map as an object to turn (nv-story3d.js): click a scene, the panel beside it is the same as on the flat map */
+    function drawMap3d(body) {
+      body.innerHTML = '<div class="mp"><div class="mp-canvas mp-3d"><div class="n3-host" data-n3></div><div class="mp-tools"><button class="ui-btn primary" data-a="scene-new">' + UI.icon('plus') + 'Scene</button>' +
+        '<button class="ui-btn" data-a="map-flat">' + UI.icon('grid') + 'Flat map</button></div><div class="n3-turn"><button class="ui-btn icon" data-a="m3-prev" aria-label="Earlier scenes">' + UI.icon('back') + '</button><button class="ui-btn icon" data-a="m3-next" aria-label="Later scenes">' + UI.icon('back') + '</button></div></div>' +
+        '<aside class="mp-side" data-side></aside></div>';
+      var three = NVS.mount(body.querySelector('[data-n3]'), lab.graph(S.story.slug), { resolve: NVT.img, selected: selId, note: function (n) { return ED.sceneNote(env, n.id); },
+        onPick: function (sid) { selId = sid; three.select(sid); drawSide(); setUrl(); } });
+      part = {
+        click: function (act, a) {
+          if (act === 'm3-prev' || act === 'm3-next') { if (three) three.move(act === 'm3-next' ? 1 : -1); return true; }
+          if (act === 'select') { selId = a.getAttribute('data-id'); if (three) three.select(selId); drawSide(); setUrl(); return true; }
+          return false;
+        },
+        destroy: function () { if (three) three.dispose(); }
+      };
+      drawSide();
+    }
+    function setMap3d(on) { map3d = on; try { localStorage.setItem('nved-map3d', on ? '1' : '0'); } catch (e) { /* only this visit then */ } cam.fitted = false; drawTab(); }
     function fitMap() {
       var c = view.querySelector('[data-canvas]');
       if (!c || !D.scenes.length) return;
@@ -498,6 +536,7 @@
     }
     function applyCam() { var w = view.querySelector('[data-world]'); if (w) w.setAttribute('transform', 'translate(' + cam.x + ' ' + cam.y + ') scale(' + cam.z + ')'); }
     function renderWorld() {
+      if (tab === 'map' && map3d && part) { drawTab(); return; }   // the 3D map is rebuilt from the story
       var w = view.querySelector('[data-world]');
       if (!w) return;
       var lint = NVT.lint(D, S.images, S.sounds), bad = {};
@@ -914,57 +953,11 @@
         '<li>Renaming a variable here updates every condition, effect and text that uses it.</li></ul></div></div>';
     }
 
-    /* ------------------------------------------------------------ SETTINGS */
-    /* ------------------------------------------------------------ ROUTES: every ending's shortest route, coverage, how readers chose */
-    function drawRoutes(body) {
-      var routes = NVT.routes(D), cov = NVT.cov(S.story.slug), counts = S.choice_counts || {};
-      var ends = D.scenes.filter(function (s) { return s.ending; });
-      var tested = D.scenes.filter(function (s) { return cov.scenes[s.id]; }).length;
-      var endsHit = ends.filter(function (s) { return (cov.endings || {})[s.id] || cov.scenes[s.id]; }).length;
-      var untested = D.scenes.filter(function (s) { return !cov.scenes[s.id]; });
-      var pct = D.scenes.length ? Math.round(tested * 100 / D.scenes.length) : 0;
-      var kinds = NV.ENDING_KINDS || {};
-      function chip(step) {
-        if (step.kind === 'choice') return '<span>' + esc(NV.plain(step.label || 'a choice', {})) + '</span>';
-        if (step.kind === 'game') return '<span>' + esc(step.label) + '</span>';
-        return '<em>' + (step.kind === 'jump' ? 'jump' : 'then') + '</em>';
-      }
-      var cards = ends.map(function (s) {
-        var path = routes[s.id], hit = (cov.endings || {})[s.id] || cov.scenes[s.id];
-        var picks = path ? path.filter(function (x) { return x.kind === 'choice'; }).length : 0;
-        return '<li class="rt-card' + (hit ? ' done' : '') + '"><h4><span class="ui-badge">' + esc(kinds[s.ending.kind] || 'Ending') + '</span>' + esc(NV.plain(s.ending.title || s.name, {})) +
-          (hit ? ' <span class="ui-badge good">Reached in a playtest</span>' : ' <span class="ui-badge warn">Not reached yet</span>') + '</h4>' +
-          (path ? '<p class="rt-path">' + (path.length ? '<em>Start</em><em>›</em>' + path.map(chip).join('<em>›</em>') : '<em>This is the starting scene</em>') + '</p>' +
-            '<div class="small muted">' + UI.plural(picks, 'choice') + ' to get here' + (path.some(function (x) { return x.kind === 'game'; }) ? ', including a mini-game result' : '') + '</div>'
-            : '<p class="small" style="color:var(--c-bad);margin:0">No way to get here from the starting scene.</p>') +
-          '<div class="rt-acts">' + (path ? '<button class="ui-btn primary sm" data-a="route-walk" data-id="' + esc(s.id) + '">' + UI.icon('play') + 'Walk this route</button>' : '') +
-          '<button class="ui-btn sm" data-a="route-open" data-id="' + esc(s.id) + '">' + UI.icon('edit') + 'Open scene</button></div></li>';
-      }).join('');
-      var split = D.scenes.map(function (s) {
-        var ch = (s.choices || []), total = ch.reduce(function (a, c) { return a + (+counts[c.id] || 0); }, 0);
-        return { s: s, ch: ch, total: total };
-      }).filter(function (x) { return x.ch.length > 1 && x.total > 0; }).sort(function (a, b) { return b.total - a.total; }).slice(0, 12);
-      var splitHtml = split.map(function (x) {
-        return '<li class="rt-card"><h4>' + esc(x.s.name) + ' <span class="small muted">' + UI.plural(x.total, 'pick') + '</span></h4><div class="rt-split">' + x.ch.map(function (c) {
-          var n = +counts[c.id] || 0, p = Math.round(n * 100 / x.total);
-          return '<div><span>' + esc(NV.plain(c.text, {})) + '</span><b>' + p + '%</b><span class="rt-bar"><i style="width:' + p + '%"></i></span></div>';
-        }).join('') + '</div></li>';
-      }).join('');
-      body.innerHTML = '<div class="ed-routes">' +
-        '<div class="rt-head"><div class="rt-stat"><b>' + tested + ' / ' + D.scenes.length + '</b><span>scenes seen in your playtests</span><div class="rt-bar"><i style="width:' + pct + '%"></i></div></div>' +
-        '<div class="rt-stat"><b>' + endsHit + ' / ' + ends.length + '</b><span>endings reached</span><div class="rt-bar"><i style="width:' + (ends.length ? Math.round(endsHit * 100 / ends.length) : 0) + '%"></i></div></div>' +
-        '<div class="rt-stat"><b>' + Object.keys(routes).length + ' / ' + D.scenes.length + '</b><span>scenes reachable from the start</span></div></div>' +
-        '<p class="muted small">Every ending and the shortest way to it. <b>Walk this route</b> opens the playtest and picks the route\'s choices by itself (you still click through the lines). Routes ignore conditions: if a choice is hidden, set the variables in the playtest panel. Coverage is kept in this browser.</p>' +
-        '<h3 class="rt-sec">Endings</h3>' + (ends.length ? '<ul class="rt-list">' + cards + '</ul>' : '<div class="ui-note">' + UI.icon('flag') + ' No endings yet. In Write, open a scene and make it an ending.</div>') +
-        '<h3 class="rt-sec">Not playtested yet</h3>' + (untested.length ? '<ul class="rt-untested">' + untested.slice(0, 60).map(function (s) {
-          return '<li><button type="button" data-a="play-from" data-id="' + esc(s.id) + '" title="Playtest from this scene">' + UI.icon('play') + esc(s.name) + '</button></li>';
-        }).join('') + '</ul>' + (untested.length > 60 ? '<p class="small muted">…and ' + (untested.length - 60) + ' more.</p>' : '') : '<div class="ui-note">' + UI.icon('check') + ' You have seen every scene in a playtest.</div>') +
-        '<div class="rt-acts"><button class="ui-btn sm" data-a="play">' + UI.icon('play') + 'Playtest from the start</button>' + (tested ? '<button class="ui-btn ghost sm" data-a="cov-clear">' + UI.icon('refresh') + 'Forget coverage</button>' : '') + '</div>' +
-        '<h3 class="rt-sec">How readers chose</h3>' + (splitHtml ? '<ul class="rt-list">' + splitHtml + '</ul>' :
-          '<p class="muted small">' + (S.story.status === 'draft' ? 'Publish your novel, and you will see here which choices your readers pick.' : 'No reader choices yet. Each pick on the published novel counts once per visit (yours don\'t count).') + '</p>') +
-        '</div>';
-    }
+    /* ------------------------------------------------------------ ROUTES and NOTES: nv-routes.js draws them */
+    function drawRoutes(body) { part = ED.routesTab(env, body); }
+    function drawNotes(body) { part = ED.notesTab(env, body); }
 
+    /* ------------------------------------------------------------ SETTINGS */
     function drawSettings(body) {
       var st = S.story, set = D.settings;
       body.innerHTML = '<div class="set-grid"><form class="ui-card ui-stack" data-meta><h3>About your novel</h3>' +
@@ -991,6 +984,7 @@
         '<div class="ui-grid two"><div class="ui-field"><span>Title screen picture</span><button type="button" class="pic-field" data-a="pick" data-path="settings.title_img" data-kind="cover">' +
         (set.title_img ? '<img alt="" src="' + esc(NVT.img(set.title_img)) + '">' : '<span class="ph"></span>') + '<span>' + esc(set.title_img ? imgName(set.title_img) : 'First background') + '</span></button></div>' +
         '<label class="ui-field"><span>Title screen music</span><select data-set="title_music">' + opt('', 'None', set.title_music || '') + soundOptions(set.title_music, false) + '</select></label></div>' +
+        '<label class="ui-check"><input type="checkbox" data-bind="settings.depth" data-type="bool"' + (set.depth ? ' checked' : '') + '> Scene depth: background, characters and text sit at different distances and move a little with the pointer, or drift slowly on a phone. Also in the downloaded game. Readers can switch it off, and it stays still for people who prefer less motion.</label>' +
         '<div class="ed-pv" data-setpv style="max-width:240px;border:2.5px solid var(--c-outline);background:#1a1424"></div></div>' +
         '<div class="ui-card ui-stack"><h3>Story</h3><label class="ui-field"><span>Starting scene</span><select data-set-root="start">' + sceneOptions(D.start) + '</select></label>' +
         '<label class="ui-field"><span>Credits <em>(the Credits screen; one line each)</em></span><textarea data-bind="settings.credits" rows="4" maxlength="1500">' + esc(set.credits || '') + '</textarea></label></div>' +
@@ -999,6 +993,9 @@
           : '<p>' + (st.status === 'public' ? 'Public: listed in Discover.' : 'Unlisted: anyone with the link can play.') + (st.changes ? ' <span class="ui-badge warn">You have unpublished edits</span>' : '') + '</p>' +
           '<div class="share-box"><input type="text" readonly value="' + esc(location.origin + location.pathname + '#play/' + st.slug) + '"><button class="ui-btn" data-a="copy-link">' + UI.icon('copy') + 'Copy</button></div>') +
         '<label class="ui-check"><input type="checkbox" data-bind="settings.choice_stats" data-type="bool"' + (set.choice_stats !== false ? ' checked' : '') + '> After each choice, show readers how others chose ("38% of readers chose this", once 5 readers have chosen there)</label>' +
+        '<label class="ui-check"><input type="checkbox" data-bind="settings.embed" data-type="bool" data-rr' + (set.embed ? ' checked' : '') + '> Let other websites show this novel (your blog, your portfolio, a jam page). It plays inside their page, with a link back to you.</label>' +
+        (set.embed ? (st.status === 'draft' ? '<p class="ui-hint">You get the code to paste here once the novel is published.</p>' :
+          '<label class="ui-field"><span>Paste this into the other page</span><textarea readonly rows="3" data-embed-code class="em-code">' + esc(ED.embedCode(st.slug, st.title)) + '</textarea></label><div class="ui-row"><button class="ui-btn" data-a="copy-embed">' + UI.icon('copy') + 'Copy the code</button></div><p class="ui-hint">Switching this on or off counts from the next time you publish changes.</p>') : '') +
         '<div class="ui-row"><button class="ui-btn primary" data-a="publish">' + UI.icon('globe') + (st.status === 'draft' ? 'Publish…' : 'Publish changes…') + '</button>' +
         (st.status === 'draft' ? '' : '<button class="ui-btn" data-a="unpublish">Unpublish</button>') + '</div></div>' +
         '<div class="ui-card ui-stack danger-zone"><h3>Danger zone</h3><p class="muted small">Deleting removes the novel, its pictures, likes and stats. Downloaded copies keep working.</p>' +
@@ -1175,7 +1172,11 @@
       if (!a) { var acc = e.target.closest('[data-accent]'); if (acc) { D.settings.accent = acc.getAttribute('data-accent'); change(); drawTab(); } return; }
       var act = a.getAttribute('data-a'), sid = a.getAttribute('data-id'), i = +a.getAttribute('data-i'), j = +a.getAttribute('data-j');
       var s = scene(selId);
+      if (part && part.click && part.click(act, a)) return;
       switch (act) {
+        case 'map-3d': setMap3d(true); break;
+        case 'map-flat': setMap3d(false); break;
+        case 'copy-embed': ED.copyText(view.querySelector('[data-embed-code]').value, 'Code copied'); break;
         case 'undo': doUndo(false); break;
         case 'check': {
           var items = NVT.lint(D, S.images, S.sounds);
@@ -1188,13 +1189,6 @@
         }
         case 'play': ED.playtest(D, { title: S.story.title, slug: S.story.slug, author: ctx.me.name }, null, afterPlaytest); break;
         case 'play-from': ED.playtest(D, { title: S.story.title, slug: S.story.slug, author: ctx.me.name }, sid || selId, afterPlaytest); break;
-        case 'route-walk': {
-          var rp = NVT.routes(D)[sid];
-          if (!rp) { UI.toast('There is no way to reach that ending from the start', 'error'); break; }
-          ED.playtest(D, { title: S.story.title, slug: S.story.slug, author: ctx.me.name, route: rp.map(function (x) { return x.choice; }).filter(Boolean) }, D.start, afterPlaytest);
-          break;
-        }
-        case 'route-open': goTab('write', sid); break;
         case 'cov-clear': NVT.covClear(S.story.slug); drawTab(); UI.toast('Coverage cleared'); break;
         case 'claude':  /* the dialog lives in Python (Dialogs/ClaudeKit): save first so Claude gets the latest version */
           save().then(function () { if (NVK.host.claude) NVK.host.claude(JSON.stringify({ id: S.story.id, title: S.story.title })); });
@@ -1395,6 +1389,8 @@
       destroy: function () {
         window.removeEventListener('beforeunload', beforeUnload);
         document.removeEventListener('keydown', onKey);
+        if (part) { part.destroy(); part = null; }
+        lab.stop();
         NV.audio.music('');
         if (dirty && D) { clearTimeout(saveT); UI.apiQuiet('save_story', id, D).catch(function () { UI.toast('Your last edits may not be saved.', 'error'); }); }
       }

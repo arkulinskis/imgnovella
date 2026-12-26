@@ -1,0 +1,49 @@
+<anvil-form layout="ImgNovella.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap pl-wrap">
+      <div class="ui-empty" anvil:name="error_box">
+        <i class="ic ic-book"></i>
+        <h1 class="bt-h">This draft isn&#39;t open</h1>
+        <anvil-component type="Label" name="error_text"></anvil-component>
+        <a class="ui-btn primary" href="#discover">Read a finished novel instead</a>
+      </div>
+      <div class="pl" anvil:name="main">
+        <div class="pl-stage" anvil:name="stage">
+          <anvil-component type="ImgNovella.Components.Player" name="player"></anvil-component>
+        </div>
+        <aside class="bt-side" anvil:name="side">
+          <div>
+            <anvil-component type="Label" name="title" prop:role='["pl-title"]'></anvil-component>
+            <anvil-component type="Label" name="by" prop:role='["pl-by"]'></anvil-component>
+          </div>
+          <p class="bt-lead">You are one of the first readers of this draft. Play it, and tell the creator what you think at the exact line you are on.</p>
+          <div class="bt-ask" anvil:name="ask_box">
+            <strong>The creator asks:</strong>
+            <anvil-component type="Label" name="ask"></anvil-component>
+          </div>
+          <div class="bt-form">
+            <h2>Leave a note</h2>
+            <div class="bt-kinds" role="group" aria-label="What kind of note">
+              <button type="button" class="ui-btn sm" data-kind="confusing" anvil:name="k_confusing" anvil:on-dom:click="self.kind_click">Confusing</button>
+              <button type="button" class="ui-btn sm" data-kind="love" anvil:name="k_love" anvil:on-dom:click="self.kind_click">Loved it</button>
+              <button type="button" class="ui-btn sm" data-kind="typo" anvil:name="k_typo" anvil:on-dom:click="self.kind_click">Typo</button>
+              <button type="button" class="ui-btn sm" data-kind="bug" anvil:name="k_bug" anvil:on-dom:click="self.kind_click">Broken</button>
+              <button type="button" class="ui-btn sm" data-kind="idea" anvil:name="k_idea" anvil:on-dom:click="self.kind_click">Idea</button>
+            </div>
+            <p class="bt-line" aria-live="off"><anvil-component type="Label" name="line_text" prop:role='["contents"]'></anvil-component></p>
+            <label class="ui-field"><span>Your note</span>
+              <anvil-component type="TextArea" name="note_box" prop:height="96"></anvil-component>
+            </label>
+            <label class="ui-field"><span>Your name <em>(optional, only the creator sees it)</em></span>
+              <anvil-component type="TextBox" name="name_box"></anvil-component>
+            </label>
+            <anvil-component type="Button" name="send_button" prop:text="Send this note" prop:role='["btn", "btn-primary"]'></anvil-component>
+            <div role="status"><anvil-component type="Label" name="sent_line" prop:role='["bt-sent"]'></anvil-component></div>
+          </div>
+          <anvil-component type="Button" name="report_button" prop:text="Report this novel" prop:role='["btn", "btn-ghost", "btn-sm", "ic-info"]'></anvil-component>
+        </aside>
+      </div>
+      <div class="bt-jump" anvil:name="jump"><button type="button" class="ui-btn primary" anvil:on-dom:click="self.jump_click"><i class="ic ic-chat"></i>Note on this line</button></div>
+    </div>
+  </anvil-block>
+</anvil-form>

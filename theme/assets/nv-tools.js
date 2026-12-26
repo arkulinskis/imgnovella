@@ -343,6 +343,8 @@
     return JSON.stringify(v).split('<').join(BS + 'u003c').split(String.fromCharCode(0x2028)).join(BS + 'u2028').split(String.fromCharCode(0x2029)).join(BS + 'u2029');
   }
   NVT.slugify = function (s) { return String(s || 'novel').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'novel'; };
+  // text typed by people inside the file's /* comment */: nothing that could end the comment or the script tag
+  function remark(s) { return String(s).replace(/[*<>\/\r\n\u2028\u2029]+/g, ' '); }
   NVT.buildGame = function (meta, data, opts, progress) {
     opts = opts || {};
     var keys = usedPictures(data), pics = {}, done = 0;
@@ -360,7 +362,7 @@
         '<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">\n' +
         '<sty' + 'le>html,body{margin:0;height:100%;background:#120d1a;overflow:hidden}#nv{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}</sty' + 'le>\n' +
         '</head>\n<body>\n<div id="nv"></div>\n<script>\n' +
-        '/* ' + (meta.title || 'A visual novel').replace(/\*\//g, '') + ' by ' + (meta.author || 'its author').replace(/\*\//g, '') + '. ' + (opts.license || '').replace(/\*\//g, '') + ' */\n' +
+        '/* ' + remark(meta.title || 'A visual novel') + ' by ' + remark(meta.author || 'its author') + '. ' + remark(opts.license || '') + ' */\n' +
         'var STORY = ' + json(data) + ';\nvar PICS = ' + json(pics) + ';\nvar META = ' + json({ title: meta.title, author: meta.author }) + ';\n' +
         'var NV = (' + src + ')();\nNV.injectCss();\n' +
         'NV.mount(document.getElementById("nv"), STORY, { resolve: function (k) { return PICS[k] || ""; }, storageKey: ' + json('export-' + (meta.slug || NVT.slugify(meta.title))) + ', meta: META, format: ' + json(opts.format || (data.settings || {}).orientation || 'portrait') + ', branding: ' + (opts.branding ? 'true' : 'false') + ' });\n' +
@@ -415,6 +417,64 @@
   NVT.fmtSecs = function (s) { s = Math.round(s || 0); return s ? Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2) : '–'; };
   NVT.GAME_PALETTES = [['Sakura', '#ff4f8b', '#3cc6c0', '#ffffff'], ['Midnight', '#8fe3df', '#ff6fa3', '#1c1a3a'], ['Forest', '#4c9a73', '#ffd24a', '#f3f7ec'],
     ['Sunset', '#ff9a3c', '#8a6cff', '#2a2238'], ['Candy', '#8a7ad6', '#ff4f8b', '#fff5f8'], ['Paper', '#3b2a1e', '#e5735e', '#fbf3e3']];
+  /* "Share this ending" (Dialogs/ShareEnding): a 1080 x 1350 picture, redrawn when the cover has loaded.
+     c = {title, author, cover, kind, ending, pct, found, total, spoil} */
+  NVT.endingCard = function (c) {
+    var W = 1080, H = 1350, cv = document.createElement('canvas'), g = cv.getContext('2d'), col = (window.NVS && NVS.KIND[c.kind]) || '#A99CFF', im = null;
+    cv.width = W; cv.height = H;
+    function lines(text, font, width, max) {
+      g.font = font; var out = [], row = '';
+      String(text).split(/\s+/).forEach(function (w) { if (row && g.measureText(row + ' ' + w).width > width) { out.push(row); row = w; } else row = row ? row + ' ' + w : w; });
+      out.push(row);
+      if (out.length > max) { out = out.slice(0, max); out[max - 1] = out[max - 1].replace(/.{2}$/, '…'); }
+      return out;
+    }
+    function draw() {
+      g.fillStyle = '#0B1026'; g.fillRect(0, 0, W, H);
+      g.fillStyle = col; g.fillRect(0, H - 22, W, 22);
+      var pw = 500, ph = 750, px = 70, py = 90;
+      g.save(); g.beginPath(); g.roundRect(px, py, pw, ph, 34); g.clip();
+      g.fillStyle = '#2A2C70'; g.fillRect(px, py, pw, ph);
+      if (im) { var s = Math.max(pw / im.naturalWidth, ph / im.naturalHeight); g.drawImage(im, px + (pw - im.naturalWidth * s) / 2, py + (ph - im.naturalHeight * s) / 2, im.naturalWidth * s, im.naturalHeight * s); }
+      g.restore();
+      // the paper lantern, in the colour of the ending
+      var cx = 805, cy = 420, r = 175;
+      g.strokeStyle = '#F4F7FF'; g.lineWidth = 6; g.beginPath(); g.moveTo(cx, 90); g.lineTo(cx, cy - 215); g.stroke();
+      g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy, r, r * 1.14, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(11,16,38,.22)'; g.lineWidth = 5;
+      for (var k = -5; k <= 5; k++) { var y = cy + k * 33, half = r * Math.sqrt(Math.max(0, 1 - Math.pow(k * 33 / (r * 1.14), 2))); g.beginPath(); g.ellipse(cx, y, half, 12, 0, 0, Math.PI); g.stroke(); }
+      g.fillStyle = '#2C3B78'; [[-1], [1]].forEach(function (z) { g.beginPath(); g.roundRect(cx - 80, cy + z[0] * 200 - 18, 160, 36, 10); g.fill(); });
+      g.textAlign = 'center'; g.fillStyle = '#0B1026';
+      if (c.pct != null) { g.font = '700 104px Sora, sans-serif'; g.fillText((c.pct < 1 ? '<1' : c.pct) + '%', cx, cy + 22); g.font = '700 32px Manrope, sans-serif'; g.fillText('of readers', cx, cy + 74); }
+      else { g.font = '700 92px Sora, sans-serif'; g.fillText(c.found + '/' + c.total, cx, cy + 20); g.font = '700 32px Manrope, sans-serif'; g.fillText('endings', cx, cy + 70); }
+      g.textAlign = 'left'; g.fillStyle = '#F4F7FF';
+      var y0 = 935; lines(c.title, '700 70px Sora, sans-serif', W - 140, 2).forEach(function (t) { g.fillText(t, 70, y0); y0 += 80; });
+      g.fillStyle = '#C3CAE6'; g.font = '600 34px Manrope, sans-serif'; g.fillText('by ' + c.author, 70, y0 - 14); y0 += 58;
+      var kind = (NV.ENDING_KINDS[c.kind] || 'Ending').toLowerCase(); if (!/ending/.test(kind)) kind += ' ending';
+      g.fillStyle = '#F4F7FF'; lines(c.spoil && c.ending ? 'I reached “' + c.ending + '”' : 'I found ' + (/^[aeiou]/.test(kind) ? 'an ' : 'a ') + kind, '600 46px Manrope, sans-serif', W - 140, 2).forEach(function (t) { g.fillText(t, 70, y0); y0 += 56; });
+      g.fillStyle = '#C3CAE6'; g.font = '600 32px Manrope, sans-serif'; g.fillText('Which one do you get? ' + location.host, 70, H - 62);
+    }
+    draw();
+    var url = NVT.img(c.cover);
+    if (url) { var pic = new Image(); pic.crossOrigin = 'anonymous'; pic.onload = function () { im = pic; draw(); }; pic.src = url; }
+    if (document.fonts) Promise.all([document.fonts.load('700 70px Sora'), document.fonts.load('600 46px Manrope')]).then(draw);
+    return cv;
+  };
+  NVT.saveCard = function (cv, title) {
+    try { cv.toBlob(function (b) { NVT.download(b, NVT.slugify(title) + '-ending.png'); }, 'image/png'); return true; } catch (e) { console.error(e); return false; }
+  };
+  /* The phone's share sheet with the picture. false: there is none here (the dialog copies the link then). */
+  NVT.shareCard = function (cv, title, link) {
+    if (!navigator.canShare || !navigator.share) return false;
+    try {
+      var bin = atob(cv.toDataURL('image/png').split(',')[1]), b = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+      var what = { files: [new File([b], 'ending.png', { type: 'image/png' })], title: title, text: 'I found an ending in "' + title + '": ' + link };
+      if (!navigator.canShare(what)) return false;
+      navigator.share(what).catch(function (e) { if (e.name !== 'AbortError') UI.toast('Sharing did not work here. Save the picture instead.', 'error'); });
+      return true;
+    } catch (e) { console.error(e); return false; }
+  };
   NVT.download = function (blob, name) {
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;

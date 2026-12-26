@@ -27,6 +27,7 @@ class Play(PlayTemplate):
         self.slug = args[0] if args else ""
         self.draft = len(args) > 1 and args[1] == "draft"
         self.R = _loose(None)
+        self._queue, self._sending = _loose([]), False
         self.main.visible = self.more_box.visible = False
         self.error_box.visible = False
         state.heading(self.title, 1)
@@ -48,7 +49,7 @@ class Play(PlayTemplate):
             self.stage.classes[k] = shape == k
         self._draw()
         self.player.play(r["data"], ("draft-" if r.get("draft") else "") + self.slug, c["title"], c["author"],
-                         self._started, self._ended, self._chose, self._choice_pcts())
+                         self._started, self._ended, self._chose, self._choice_pcts(), self._entered)
         self._more()
 
     def leave(self):
@@ -112,7 +113,28 @@ class Play(PlayTemplate):
                          "pct": round(n * 100.0 / total) if total else 0, "total": total})
         self.ends_card.visible = bool(rows)
         self.ends.items = rows
+        self._newest(mine, scenes, rows)
         self.found.text = "· you found %d of %d" % (len([r for r in rows if r["found"]]), len(rows))
+
+    def _newest(self, mine, scenes, rows):
+        """The ending this reader reached last: "Share this ending" makes a picture of it (Dialogs/ShareEnding)."""
+        got = [i for i, x in enumerate(scenes) if mine.get(x["id"])]
+        self.share_box.visible = bool(got) and not self.R.get("draft")
+        if not got:
+            return
+        last = _loose(rows[max(got, key=lambda i: mine[scenes[i]["id"]])])
+        enough = last["total"] >= MIN_READERS
+        c = self.R["story"]
+        self.card = {"title": c["title"], "author": c["author"], "cover": c.get("cover"), "kind": last["kind"], "ending": last["title"],
+                     "pct": last["pct"] if enough else None, "found": len(got), "total": len(rows),
+                     "link": window.location.origin + window.location.pathname + "#play/" + self.slug}
+        self.share_line.text = "You reached \u201c%s\u201d.%s" % (last["title"], " %s of readers got this one." % (
+            "Under 1%" if last["pct"] < 1 else "%d%%" % last["pct"]) if enough else "")
+
+    @handle("share_ending", "click")
+    def share_ending_click(self, **event_args):
+        from ...Dialogs.ShareEnding import ShareEnding
+        alert(ShareEnding(card=self.card), buttons=[], role="app-dialog", dismissible=True)
 
     def _more(self):
         try:
@@ -139,27 +161,34 @@ class Play(PlayTemplate):
         return out
 
     # ---- the player's hooks
+    def _record(self, *what):
+        """Counts go to the server one at a time and in order (they share this visit's memory on the server)."""
+        if self.R.get("draft"):
+            return
+        self._queue.append(what)
+        if self._sending:
+            return
+        self._sending = True
+        try:
+            while self._queue:
+                anvil.server.call_s("record_play", self.slug, *self._queue.pop(0))
+        except Exception as e:
+            print("record_play: %r" % e)   # counting must never disturb the story
+        self._sending = False
+
     def _chose(self, choice_id):
-        if not self.R.get("draft") and choice_id:
-            try:
-                anvil.server.call_s("record_play", self.slug, "choice", str(choice_id))
-            except Exception as e:
-                print("record_play: %r" % e)
+        if choice_id:
+            self._record("choice", str(choice_id))
+
+    def _entered(self, scene_id):
+        self._record("scene", scene_id)
 
     def _started(self):
-        if not self.R.get("draft"):
-            try:
-                anvil.server.call_s("record_play", self.slug, "start")
-            except Exception as e:
-                print("record_play: %r" % e)
+        self._record("start")
 
     def _ended(self, scene_id):
-        if not self.R.get("draft"):
-            try:
-                anvil.server.call_s("record_play", self.slug, "ending", scene_id)
-            except Exception as e:
-                print("record_play: %r" % e)
         self._draw_endings()
+        self._record("ending", scene_id)
 
     # ---- buttons
     @handle("like_button", "click")

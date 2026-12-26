@@ -8,6 +8,7 @@
                  unseen: [sceneId], minutes, picks, sure, ms}
        route = [{kind: 'choice'|'win'|'lose'|'type', scene, id, label}]   the shortest way there WITH conditions
        sure  = the search looked at every possible state: "no way there" is then a fact, not a guess
+     NVR.scenesOf(data, route) -> [sceneId ...]                the scenes a route passes, in order
      NVR.graph(data, report, tested) -> what the 3D story (nv-story3d.js) draws
 
    Two passes: a complete search over every distinct state (breadth first, so the first way found is the shortest) and
@@ -247,6 +248,18 @@
       if (opts.onProgress) opts.onProgress(1);
       return R;
     });
+  };
+
+  /* Every scene a route passes, in order (to light the way in the 3D story). */
+  NVR.scenesOf = function (data, route) {
+    var M = prepare(data), s = fresh(M, {}), ids = [s.scene], visit = function (a, b) { ids.push(b); };
+    for (var k = 0; k <= route.length; k++) {
+      var r = segment(M, s, visit), want = route[k];
+      if (r.end || !want) break;
+      var o = r.options.filter(function (x) { return x.kind === want.kind && (x.kind === 'choice' ? x.id === want.id : x.kind !== 'type' || x.value === want.value); })[0];
+      if (!o || !take(M, s, o, visit)) break;
+    }
+    return ids;
   };
 
   /* What the 3D story draws: scenes in tiers (steps from the start), the picture each one opens on, and the links with
