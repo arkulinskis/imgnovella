@@ -1002,20 +1002,20 @@ function NovellaRuntime() {
       var speed = { slow: 22, normal: S.cps || 45, fast: 110, instant: 0 }[P.prefs.speed] || (S.cps || 45);
       if (mode.skip && !seenBefore && !P.prefs.skipAll && !mode.ctrl) setMode('skip', false);
       var instant = !speed || mode.skip;
-      var shown = 0, start = performance.now(), hold = 0, my = gen;
+      var shown = 0, start = performance.now(), hold = 0, my = gen, at = st.i;
       function reveal(k) { for (; shown < k && shown < spans.length; shown++) spans[shown].classList.add('on'); }
       function done() {
         reveal(spans.length); typing = null;
         $('[data-ctc]').classList.add('on');
         if (mode.skip) { autoT = setTimeout(function () { if (my === gen) advance(); }, 45); }
-        else if (mode.auto && talking) talking.then = function () { if (my === gen && mode.auto && !typing) autoT = setTimeout(function () { if (my === gen) advance(); }, 500 / (P.prefs.auto || 1)); };
+        else if (mode.auto && talking) talking.then = function () { if (my === gen && mode.auto && st.i === at) autoT = setTimeout(function () { if (my === gen) advance(); }, 500 / (P.prefs.auto || 1)); };
         else if (mode.auto) { autoT = setTimeout(function () { if (my === gen) advance(); }, (900 + m.count * 38) / (P.prefs.auto || 1)); }
       }
       if (instant) { done(); return true; }
-      typing = { done: done, raf: 0 };
+      var mine = typing = { done: done, raf: 0 };
       var elapsedPaused = 0;
       (function tick(now) {
-        if (my !== gen || !typing) return;
+        if (my !== gen || typing !== mine) return;   // a quick reader is already on the next step
         if (hold > now) { typing.raf = requestAnimationFrame(tick); return; }
         var target = Math.floor(((now - start - elapsedPaused) / 1000) * speed);
         while (shown < target && shown < spans.length) {
@@ -1188,6 +1188,7 @@ function NovellaRuntime() {
       if (!st || !screen.hidden || !choicesEl.hidden || gameRun) return;
       if (typing) { var d = typing.done; d(); return; }
       if (autoT) { clearTimeout(autoT); autoT = null; }
+      if (waitT) { clearTimeout(waitT); waitT = null; }   // a tap ends the pause; its timer must not move the story a second time
       run();
     }
     function rollback() {
