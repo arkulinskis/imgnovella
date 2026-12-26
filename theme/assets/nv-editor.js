@@ -345,7 +345,7 @@
       write: function (sid, key) {
         goTab('write', sid);
         var at = key ? (scene(sid).steps || []).findIndex(function (x) { return x.k === key; }) : -1, row = at >= 0 && view.querySelector('[data-step="' + at + '"]');
-        if (row) { row.scrollIntoView({ block: 'center' }); var box = row.querySelector('textarea, select, input'); if (box) box.focus({ preventScroll: true }); }
+        if (row) { row.scrollIntoView({ block: 'center' }); var box = row.querySelector('textarea') || row.querySelector('select, input'); if (box) box.focus({ preventScroll: true }); }
         else if (key) UI.toast('That line was deleted or rewritten since. This is its scene.');
       },
       walk: function (route) { ED.playtest(D, { title: S.story.title, slug: S.story.slug, author: ctx.me.name, routeSeq: route }, D.start, afterPlaytest); }

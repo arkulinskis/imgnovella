@@ -128,4 +128,5 @@ def serve_image(k=None, **kw):
     if r is None or r["media"] is None:
         return anvil.server.HttpResponse(404, "Not found", headers={"Content-Type": "text/plain"})
     return anvil.server.HttpResponse(200, r["media"], headers={"Content-Type": r["media"].content_type,
+                                                               "X-Content-Type-Options": "nosniff",
                                                                "Cache-Control": "public, max-age=31536000, immutable"})

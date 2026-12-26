@@ -17,6 +17,7 @@
 .n3-turn .ui-btn:last-child svg { transform: rotate(180deg); }
 .mp-3d { background: var(--c-surface); cursor: default; }
 .mp-3d .n3-host { height: 100%; }
+@media (max-width: 760px) { .mp-3d .n3-host { height: calc(100% - 60px); margin-top: 60px; } }  /* below the toolbar */
 
 /* ---- Routes and Notes */
 .rr { display: grid; gap: clamp(28px, 4vw, 52px); }
@@ -182,8 +183,8 @@ p.rr-way { padding: 0; color: var(--c-muted); }
 
 /* ---- Guide, Studio, Play: open rows instead of boxes */
 .gd .cards { gap: 0 clamp(24px, 4vw, 48px); }
-.gd .cards > .ui-card, .pl-info > .ui-card, .sd-stats > .ui-card { background: none; border: 0; border-top: 1px solid color-mix(in srgb, var(--c-ink) 14%, transparent); border-radius: 0; box-shadow: none; padding: 16px 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.gd .cards > .ui-card::before, .pl-info > .ui-card::before, .sd-stats > .ui-card::before { content: none; }
+.gd .cards > .ui-card, .pl-info .ui-card, .sd-stats > .ui-card { background: none; border: 0; border-top: 1px solid color-mix(in srgb, var(--c-ink) 14%, transparent); border-radius: 0; box-shadow: none; padding: 16px 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.gd .cards > .ui-card::before, .pl-info .ui-card::before, .sd-stats > .ui-card::before { content: none; }
 .sd-stats { gap: 0 clamp(16px, 3vw, 40px); }
 .sd-stats > .ui-card { padding: 14px 0; }
 .sd-acts { flex-wrap: wrap; }

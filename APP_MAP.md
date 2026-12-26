@@ -66,6 +66,13 @@ around them with an offset instead of whole files.
   `/mcp/<key>` for claude.ai connectors that can't send headers), `ApiRoutes.py` (/v1/guide, /v1/novels, /v1/novels/<id>,
   /v1/check). UI: editor button `data-a="claude"` -> `NVK.host.claude` (nv.py `_claude`) -> `Dialogs/ClaudeKit.open_for`;
   Studio card Claude button + badge; New novel "Written by your Claude"; `Pages/Claude` (#claude) makes keys.
+- **New Dawn (2026-12):** the Routes and Notes tabs moved out of nv-editor.js into `nv-routes.js` (ED.lab / ED.routesTab / ED.notesTab,
+  given `env`). `nv-readers.js` (NVR) runs the test readers with the player's own RT conditions: **a new step type or rule in the
+  runtime needs the same rule there**, or the odds are wrong; `node tools/make_example.js` checks routes and rebuilds
+  `nv-example.json`. `nv-story3d.js` (NVS) draws the 3D story on the kit's nd-stage.js + nd-three.min.js. Styles: `nv-nd.css` (after app.css).
+  Server: `BetaNotes.py` (tables beta_links, beta_notes), `Embed.py` (/embed/<slug>, strict CSP), `Lifetime.py` (table
+  lifetime_purchases), `stories.scene_counts` (where readers stop). `plan_of` in common.py = admin Pro, or bought while payments are on.
+  Runtime options `onLine`, `onScene`, `routeSeq`; depth only when the novel's settings turn it on. Test data: `tools/ui/seed.js`.
 <!-- /NOTES -->
 
 ## Pages (`client_code/router.py`)

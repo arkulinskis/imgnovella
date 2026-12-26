@@ -18,6 +18,7 @@ Built on [Anvil](https://anvil.works).
   rollback (Back / Backspace / scroll up), History, Auto and Skip (read text only, or hold Ctrl), 6 save slots + autosave,
   endings collection, a Gallery of unlocked CGs, a Story map to replay from any scene found, text speed / size / volume settings,
   full screen and keyboard shortcuts. Saves and progress live in the reader's browser.
+- **Share this ending:** a spoiler-free picture with how rare the ending is (from 5 readers).
 - Likes (signed in), share link, "you found X of Y endings", how readers' endings split, "More by" the creator, Report.
 - **How readers chose:** after a pick, "38% of readers chose this" (once 5 readers have chosen in that scene; the creator can
   turn it off in Settings → Publishing). Each choice counts once per visit (`stories.choice_counts`).
@@ -44,13 +45,19 @@ Built on [Anvil](https://anvil.works).
     Easy / Normal / Hard, a title and instructions, three colours (main, accent, panel) with presets, "if they win" / "if they lose"
     (carry on or go to a scene), "Try again", "Skip" (counts as a loss), a yes/no variable for the result, and "Try it" in the editor.
   - **Variables:** number / yes-no / text, starting values, notes, usage; renaming updates every reference; a syntax cheat sheet.
-  - **Routes:** every ending with the shortest route to it (choice chips), **Walk this route** (the playtest picks the route's
-    choices by itself), playtest coverage (scenes seen / endings reached, kept in this browser, "Forget coverage"), the scenes
-    not playtested yet (playtest from each), and **How readers chose** (each choice's share of reader picks per scene).
+  - **Routes:** **1,000 test readers** play the novel in the browser with its real conditions and variables: how likely each ending
+    is, the shortest way to it, **Walk this route** (the playtest picks the choices by itself), and "Worth a look": where readers get
+    stuck, choices never shown, endings nobody can reach. The story also stands in 3D, with thicker paths where more readers went.
+    Below: **Where readers stop** (from 5 readers), **How readers chose**, and the scenes not playtested yet.
+  - **Notes:** a private **beta link** (`#beta/<token>`). Testers read the draft with no account and pin notes to a line;
+    each note opens that line in Write. The link can be renewed or closed.
+  - **Map in 3D:** "Turn in 3D" on the Map tab shows the same map as an object to turn.
   - **Settings:** title, blurb, genre, rating, tags, cover; stage shape, text box style (Sakura, Midnight, Paper, Pixel), accent,
     font, text speed, title picture and music; starting scene, credits; publishing (public / unlisted / unpublish, share link); delete.
   - **Check:** finds dead ends, choices to nowhere, unreachable scenes, deleted pictures/characters, unknown variables and broken conditions,
     and characters who speak without being on stage (it follows every path through the story).
+  - **Scene depth** (Settings, off by default): background and characters shift a little with the pointer or tilt; never when the
+    reader prefers less motion. **Embed** (Settings, off by default): an iframe (`/_/api/embed/<slug>`) for other websites.
   - **Playtest:** full-screen player from the start or any scene, with live, editable variables and a scene jumper.
   - **Publish:** freezes a snapshot for readers (errors block it); keep editing privately, publish again to update.
   - **Package & sell:** downloads the novel as one self-contained HTML file or an itch.io-ready .zip (index.html + README),
@@ -65,7 +72,9 @@ Built on [Anvil](https://anvil.works).
      (`/_/api/mcp/<key>` for claude.ai, Desktop and the phone app; `/_/api/mcp` + `Authorization: Bearer` for Claude Code).
      Tools: get_guide, list_novels, read_novel, check_novel, save_novel. Plus an HTTP API at `/_/api/v1/...`.
 - **Plans:** Free = pictures up to 400 × 600 (either way round), 5 novels, 40 pictures each, 10 sounds of up to 1 MB,
-  "Made with ImgNovella" on exports. Pro = 1200 × 1800, 100 novels, 300 pictures, 60 sounds of up to 4 MB, credit can be removed. Pro is switched on by an admin (`#pro` sends a request).
+  "Made with ImgNovella" on exports. Pro = 1200 × 1800, 100 novels, 300 pictures, 60 sounds of up to 4 MB, credit can be removed.
+  One Pro, two ways in: an admin switches it on (`#pro` sends a request), or, once the App Secret `stripe_secret_key` is set, it costs
+  **$29 once** (server_code/Lifetime.py). Beta links, test readers, 3D, depth and embeds are free for everyone.
 - **Guide** (`#guide`): concepts, conditions, text tags, reader controls, a "Coming from Ren'Py" table, selling.
 
 **For everyone:** landing page (creators + readers), sign-up with email and password or Google, profile (name, one-line bio),
@@ -117,12 +126,14 @@ python tools/assets.py                           # refresh the ?v= hashes after 
 ```
 client_code/    startup.py, router.py (addresses), state.py, auth.py, nv.py (the JavaScript engines seen from Python), legal.py
   Layouts/Shell             header, account menu, footer (Submit feedback, Privacy & Terms, arkvital.com, addanapp.com), tab bar
-  Pages/                    Landing, Discover, Play, Studio, Edit, Guide, Pro, Profile, Auth, Admin
+  Pages/                    Landing, Discover, Play, Studio, Edit, Guide, Pro, Profile, Auth, Admin, Beta
   Components/               Player (the novel player), Screen (the editor engine), Cover (a novel cover)
   Items/ Dialogs/           RepeatingPanel rows and cards; New novel, Report
 theme/assets/   nv-runtime.js   the player (NovellaRuntime): self-contained, also embedded in exported games
                 nv-tools.js     NVT: starter art list, picture URLs, story check, resize, layout, export + zip
                 nv-editor.js    the editor (map, write, cast, pictures, sounds, variables, settings) + ED (dialogs, playtest)
+                nv-readers.js   the test readers (NVR); nv-routes.js: Routes + Notes tabs; nv-story3d.js: the story in 3D (NVS, three.js)
+                nv-embed.js     the embed page; nv-example.json: the landing example (node tools/make_example.js); nv-nd.css: their styles
                 nv-kit.js       the UI.* helpers the editor uses (server bridge, toasts, confirm, its own dialogs)
                 app.css (Sakura Pop tokens + pages), app-kit.js, icons.css, icon.svg + PNG icons, demo-*.svg starter art
 server_code/    Stories.py, Images.py (+ /img endpoint), Sounds.py (+ /audio endpoint), DemoStories.py, DemoData.py, Admin.py, Accounts.py, Feedback.py, common.py (plans)

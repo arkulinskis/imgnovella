@@ -36,7 +36,7 @@ class Beta(BetaTemplate):
         self.by.text = "A draft by %s · %s" % (r["author"], r["rating"])
         self.ask.text = r["ask"]
         self.ask_box.visible = bool(r["ask"])
-        self.main.visible = self.jump.visible = True
+        self.main.visible = True   # the "Note on this line" button waits for a line: on the start menu it covered the buttons
         data: dict = r["data"]
         shape = (data.get("settings") or {}).get("orientation") or "portrait"
         for k in ("landscape", "tablet", "wide", "auto"):
@@ -50,6 +50,7 @@ class Beta(BetaTemplate):
     # ---- where the reader is
     def _scene(self, scene_id):
         self.at = {"scene": scene_id, "k": "", "line": ""}
+        self.jump.visible = True
         self._show_line()
 
     def _line(self, x):
