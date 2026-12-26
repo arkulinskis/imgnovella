@@ -151,6 +151,10 @@ def beta_play(token):
                 ask=row["ask"] or "", data=r["data"] or {}, version=C.iso(r["updated"]))
 
 
+def _id(value):
+    return value if isinstance(value, str) and Stories.ID.match(value) else ""
+
+
 @anvil.server.callable
 def beta_note(token, note):
     row = _by_token(token)
@@ -167,8 +171,7 @@ def beta_note(token, note):
     lim = C.limits(r["owner"])
     if len(app_tables.beta_notes.search(story=r)) >= lim["beta_notes"]:
         return C.fail("This novel's notebook is full for now. Tell the creator, so they can make room.")
-    scene = note.get("scene") if isinstance(note.get("scene"), str) and Stories.ID.match(note.get("scene")) else ""
-    key = note.get("k") if isinstance(note.get("k"), str) and Stories.ID.match(note.get("k")) else ""
+    scene, key = _id(note.get("scene")), _id(note.get("k"))
     app_tables.beta_notes.add_row(story=r, kind=kind, text=text, name=C.text(note.get("name"), 40), scene=scene, line_key=key,
                                   line=C.text(note.get("line"), 300), done=False, created=C.now())
     return C.ok()

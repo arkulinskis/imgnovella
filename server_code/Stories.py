@@ -619,12 +619,13 @@ def _record_scene(r, slug, scene_id):
         if scene.get("ending"):
             return C.ok()   # endings have their own count
     walk = dict(anvil.server.session.get("walk") or {})
-    mine = walk.get(slug) or {"been": [], "last": None}
-    first = scene_id is not None and scene_id not in mine["been"]
-    if mine["last"] == scene_id and not first:
+    mine = walk.get(slug) or {}
+    been, last = list(mine.get("been") or []), mine.get("last")
+    first = scene_id is not None and scene_id not in been
+    if last == scene_id and not first:
         return C.ok()
-    _bump_scene(r, scene_id if first else None, mine["last"], scene_id)
-    walk[slug] = {"been": (mine["been"] + ([scene_id] if first else []))[-400:], "last": scene_id}
+    _bump_scene(r, scene_id if first else None, last, scene_id)
+    walk[slug] = {"been": (been + ([scene_id] if first else []))[-400:], "last": scene_id}
     getattr(anvil.server, "session")["walk"] = dict(list(walk.items())[-6:])
     return C.ok()
 

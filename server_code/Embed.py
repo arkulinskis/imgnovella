@@ -53,7 +53,7 @@ def page(body, app, title, status=200):
 def embed(slug, **kw):
     app, api = _origins()
     r = app_tables.stories.get(slug=slug) if isinstance(slug, str) and SLUG.match(slug) else None
-    if not allowed(r):
+    if r is None or not allowed(r):
         return page("<div class=\"em-gone\"><p>This novel isn't available here.</p><a href=\"%s/#discover\" target=\"_blank\" rel=\"noopener\">"
                     "Find another one on ImgNovella</a></div>" % _esc(app), app, "ImgNovella", 404)
     data = json.dumps({"story": r["published"], "slug": r["slug"], "title": r["title"], "author": C.name_of(r["owner"]), "app": app, "api": api})
