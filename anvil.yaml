@@ -770,9 +770,9 @@ name: ImgNovella
 native_deps:
   head_html: |
     <link rel="stylesheet" href="_/theme/nd.css?v=5bbedab50d">
-    <link rel="stylesheet" href="_/theme/nv-nd.css?v=7a5a1855c2">
+    <link rel="stylesheet" href="_/theme/nv-nd.css?v=684fdf0371">
     <script defer src="_/theme/nd-stage.js?v=001b9dac4b"></script>
-    <script defer src="_/theme/nv-story3d.js?v=d863efd52c"></script>
+    <script defer src="_/theme/nv-story3d.js?v=6624a543a2"></script>
     <script src="_/theme/legal-kit.js?v=ce2cfef4a2"></script>
     <!-- seo:start (APP_MAKER/seo: edit seo/apps/imgnovella.json and run seo.py, not here) -->
     <link rel="canonical" href="https://imgnovella.arvifun.com/">
@@ -837,7 +837,7 @@ native_deps:
     <script src="_/theme/nv-tools.js?v=750fb5a81c"></script>
     <script src="_/theme/nv-readers.js?v=e46cee980e"></script>
     <script src="_/theme/nv-editor.js?v=52fbd71216"></script>
-    <script src="_/theme/nv-routes.js?v=2a2b8f8edc"></script>
+    <script src="_/theme/nv-routes.js?v=3cd82f365d"></script>
 package_name: ImgNovella
 runtime_options:
   client_version: '3'

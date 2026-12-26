@@ -1,7 +1,8 @@
 from anvil import *
+from anvil.js import window
 
 from ._anvil_designer import LandingTemplate
-from ... import state
+from ... import lifetime, state
 
 # The app's video on the Addanapp YouTube channel (APP_MAKER/youtube/manifest.json), shown in the Watch section.
 YT_VIDEO = "K722MOeIilU"
@@ -11,8 +12,8 @@ YT_HOWTO = "kdLwL79DowY"
 
 class Landing(LandingTemplate):
     """#landing (also "About" for members): the hero IS a visual novel scene (the starter art, Mira, drifting petals,
-    the pitch as her dialogue box, the buttons as choices, a story map peeking in), the Watch section (the YouTube
-    video), how it works, features, a live shelf of novels, creators vs readers, questions. Static copy lives in the
+    the pitch as her dialogue box, the buttons as choices), a real novel as a 3D object to turn (NVS.example, theme/assets/
+    nv-story3d.js + nv-example.json), how it works, test readers, tools, a live shelf, the price, questions, videos. Static copy lives in the
     template; the shelf comes from library()."""
 
     def __init__(self, args=(), **properties):
@@ -22,6 +23,7 @@ class Landing(LandingTemplate):
             el.visible = me
         for el in (self.cta_guest, self.creators_guest, self.band_guest):
             el.visible = not me
+        self.price_line.visible = lifetime.gate_on()   # the price shows once it can be paid
         self.dom_nodes["yt_cover"].addEventListener("click", self._play)
         self.dom_nodes["yt_cover_howto"].addEventListener("click", self._play_howto)
         self.shelf_empty.visible = False
@@ -33,6 +35,10 @@ class Landing(LandingTemplate):
         stories = (d or {}).get("stories") or []
         self.shelf.items = stories[:4]
         self.shelf_empty.visible = not stories
+
+    @handle("", "show")
+    def form_show(self, **event_args):
+        window.NVS.example(self.dom_nodes["story3d"], self.dom_nodes["story_panel"])
 
     def _play(self, event):
         """Swap the video's cover for YouTube's player (privacy-enhanced); nothing loads from YouTube before this click."""

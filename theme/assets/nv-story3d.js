@@ -4,13 +4,13 @@
 
      var s = NVS.mount(el, graph, {resolve(key) -> url, onPick(sceneId), selected: id})
      s.select(id) · s.route([sceneIds]) (lights one way through, null clears) · s.move(+1/-1) (long novels) · s.dispose()
-     NVS.still(graph) -> SVG (what shows before, or without, WebGL)
+     NVS.still(graph) -> SVG (what shows before, or without, WebGL) · NVS.example(host, panel) the landing's example
 
    graph = NVR.graph(data, report, tested) (nv-readers.js). Uses ND.stage (nd-stage.js): it must load first. Everything a
    click does here also exists as a button in the page; drag sideways (or up/down with a mouse) turns it. */
 (function () {
   'use strict';
-  var NVS = window.NVS = {};
+  var NVS = window.NVS = {}, HERE = document.currentScript && document.currentScript.src || location.href;
   var KIND = { 'true': '#F5B820', good: '#4FC4B6', neutral: '#A99CFF', bad: '#F0708C', secret: '#F59A52' };
   NVS.KIND = KIND;
 
@@ -43,12 +43,35 @@
     return '<svg class="n3-still" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><g class="e">' + out + '</g><g class="n">' + dots + '</g></svg>';
   };
 
+  /* The landing's labelled example: a finished novel (nv-example.json, made from the demo novel by tools/make_example.js)
+     with a panel below it: the scene you clicked, and a button per ending that lights the way there. */
+  NVS.example = function (host, panel) {
+    if (host.__ex) return; host.__ex = true;
+    fetch(new URL('nv-example.json', HERE)).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (x) {
+      var esc = UI.esc, lit = null, sel = null, by = {}; x.graph.nodes.forEach(function (n) { by[n.id] = n; });
+      function share(p) { return p < 1 ? 'under 1%' : Math.round(p) + '%'; }
+      function note(n) { return x.ways[n.id] ? share(x.ways[n.id].pct) + ' of readers end here' : n.bad ? 'no test reader got here' : share(n.share * 100) + ' of readers come here'; }
+      host.innerHTML = '<div class="n3-turn"><button type="button" class="ui-btn icon" data-n3-go="-1" aria-label="Earlier scenes">' + UI.icon('back') + '</button><button type="button" class="ui-btn icon" data-n3-go="1" aria-label="Later scenes">' + UI.icon('back') + '</button></div>';
+      var s = NVS.mount(host, x.graph, { resolve: function (k) { return NVT.img(k); }, note: note, onPick: function (id) { if (x.ways[id]) light(id); else { sel = id; s.select(id); draw(); } } });
+      function light(id) { lit = lit === id ? null : id; sel = null; s.select(null); s.route(lit ? x.ways[id].scenes : null); draw(); }
+      function draw() {
+        var n = by[lit || sel];
+        panel.innerHTML = '<p role="status">' + (lit ? '<b>' + esc(n.title) + '</b>: ' + share(x.ways[lit].pct) + ' of test readers end here. The way there takes ' + x.ways[lit].picks + ' picks.'
+          : n ? '<b>' + esc(n.name) + '</b>: ' + note(n) + '.' : 'Drag to turn it, click a scene, or light the way to an ending:') + '</p><div class="lx-ends">' +
+          Object.keys(x.ways).map(function (id) { return '<button type="button" class="ui-btn sm" data-n3-end="' + esc(id) + '" aria-pressed="' + (lit === id) + '"><i style="background:' + (KIND[by[id].kind] || KIND.neutral) + '"></i>' + esc(by[id].title) + '</button>'; }).join('') + '</div>';
+      }
+      draw();
+      host.addEventListener('click', function (e) { var b = e.target.closest('[data-n3-go]'); if (b) s.move(+b.getAttribute('data-n3-go')); });
+      panel.addEventListener('click', function (e) { var b = e.target.closest('[data-n3-end]'); if (b) light(b.getAttribute('data-n3-end')); });
+    }).catch(function (e) { console.error('example novel: ' + e.message); host.closest('section').hidden = true; });
+  };
+
   NVS.mount = function (el, graph, o) {
     o = o || {};
     if (!window.ND || !el || !graph || !graph.nodes.length) return null;
     var L = layout(graph), byId = {}, api = {}, sel = o.selected || null, path = null, focus = 0, focusTo = 0, build3 = null;
     graph.nodes.forEach(function (n, i) { byId[n.id] = i; });
-    el.classList.add('n3');
+    el.classList.add('n3'); el.classList.remove('nd-on', 'n3-long');   // a second mount in the same place starts from the still again
     if (!el.querySelector('.nd-still')) el.insertAdjacentHTML('afterbegin', '<div class="nd-still">' + NVS.still(graph) + '</div>');
     var tip = document.createElement('div');
     tip.className = 'n3-tip'; tip.hidden = true; el.appendChild(tip);
@@ -213,10 +236,11 @@
         cam.position.set(0, axisX ? dist * 0.1 : dist * 0.16, dist); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
         limit(); el.classList.toggle('n3-long', L.tiers > shown); if (o.onLong) o.onLong(L.tiers > shown);
       }
-      function limit() { var m = Math.max(0, (L.tiers - shown) / 2); focusTo = Math.max(-m, Math.min(m, focusTo)); if (ctx.still) focus = focusTo; }
+      function limit() { var m = Math.max(0, (L.tiers - shown) / 2); focusTo = Math.max(-m, Math.min(m, focusTo)); if (ctx.still || !placed) { focus = focusTo; placed = true; } }
       api.toTier = function (t) { focusTo = t - (L.tiers - 1) / 2; limit(); api.redraw(); };
       api.shift = function (d) { focusTo += d * Math.max(1, shown - 2); limit(); api.redraw(); };
-      if (L.tiers > 5) focusTo = focus = -999;
+      if (L.tiers > 5) focusTo = -999;   // a long novel opens at its beginning
+      var placed = false;
       api.repaint = function () { paint(); makeRibbons(); api.redraw(); };
       colours(); makeCurves(); makeRibbons(); paint();
 

@@ -27,7 +27,6 @@
 .rr-top > div > p { max-width: 62ch; margin: 0; color: var(--c-muted); }
 .rr-line { margin: 0 0 10px; max-width: 62ch; }
 .rr-line b { color: var(--c-ink); font-variant-numeric: tabular-nums; }
-.rr > .n3-host { margin-inline: calc(50% - 50vw); }
 .rr-pick { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin-top: -14px; }
 .rr-pick p { margin: 0; }
 .rr-find { display: flex; align-items: center; gap: 10px; font-weight: 700; min-width: 0; }
@@ -99,3 +98,78 @@ p.rr-way { padding: 0; color: var(--c-muted); }
   .bt-jump { display: block; position: fixed; left: 50%; translate: -50% 0; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 30; }
   .bt-side { padding-bottom: 90px; }
 }
+
+.rr-more { margin-bottom: 14px; }
+.rr-more summary { cursor: pointer; font-weight: 700; color: var(--c-brand-text); min-height: 28px; margin-bottom: 8px; }
+
+/* ---- Settings: open columns instead of five boxes */
+.set-grid { display: block; columns: 2 420px; column-gap: clamp(32px, 5vw, 72px); }
+.set-grid > .ui-card { break-inside: avoid; background: none; border: 0; border-radius: 0; box-shadow: none; padding: 4px 0 40px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.set-grid > .ui-card::before, .set-grid > .ui-card::after { content: none; }
+.set-grid > .ui-card > h3 { font-size: 1.35rem; }
+
+/* ---- landing: open sections (its palette and hero stay in the form's own style block) */
+.lpc-root .lx-story { padding: 84px 0 40px; }
+.lpc-root .lx-story .ui-wrap, .lpc-root .lx-close .ui-wrap { max-width: 1180px; padding-block: 0; }
+.lpc-root .lx-story .lp-head { margin-bottom: 0; }
+.lpc-root .lx-story .n3-host { height: clamp(420px, 66vh, 660px); }
+.lpc-root .lx-panel { display: grid; gap: 14px; justify-items: center; text-align: center; min-height: 104px; }
+.lpc-root .lx-panel p { margin: 0; font-size: 1.05rem; }
+.lpc-root .lx-panel b { color: #F4F7FF; }
+.lx-ends { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.lx-ends i { width: 11px; height: 11px; border-radius: 50%; }
+.lpc-root .lx-ends .ui-btn[aria-pressed="true"] { background: #9B8CFF; color: #0B1026; }
+.lpc-root .lx-steps { list-style: none; counter-reset: s; margin: 0; padding: 0; display: grid; gap: 34px clamp(28px, 5vw, 72px); grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.lpc-root .lx-steps li { counter-increment: s; }
+.lpc-root .lx-steps li::before { content: counter(s); display: block; font: 600 3.4rem/1 var(--font-display); color: #64D8CB; margin-bottom: 14px; }
+.lpc-root .lx-steps h3 { font-size: 1.35rem; margin: 0 0 8px; }
+.lpc-root .lx-steps p, .lpc-root .lx-text p { margin: 0; }
+.lpc-root .lx-pair { display: grid; gap: clamp(32px, 6vw, 88px); align-items: center; }
+.lpc-root .lx-odds > p { font-weight: 700; color: #F4F7FF; margin: 0 0 18px; }
+.lpc-root .lx-odds ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
+.lpc-root .lx-odds li { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; color: #C3CAE6; }
+.lpc-root .lx-odds b { color: #F4F7FF; font: 600 1.25rem/1 var(--font-display); }
+.lpc-root .lx-odds i { grid-column: 1 / -1; height: 12px; border-radius: 99px; min-width: 12px; }
+.lpc-root .lx-text h3 { font-size: 1.3rem; margin: 0 0 6px; }
+.lpc-root .lx-text p + h3 { margin-top: 28px; }
+.lpc-root .lx-tools { margin: 0; display: grid; column-gap: clamp(32px, 6vw, 88px); }
+.lpc-root .lx-tools > div { padding: 18px 0; border-top: 1px solid var(--c-line); }
+.lpc-root .lx-tools dt { font: 600 1.12rem/1.3 var(--font-display); color: #F4F7FF; }
+.lpc-root .lx-tools dd { margin: 4px 0 0; color: #C3CAE6; }
+.lpc-root .lx-price { display: grid; gap: 28px clamp(32px, 6vw, 88px); align-items: center; }
+.lpc-root .lx-price h2 { font-size: clamp(1.9rem, 3.6vw, 2.8rem); line-height: 1.06; margin: 0 0 12px; }
+.lpc-root .lx-cost { font-size: 1.2rem; margin: 0 0 16px; }
+.lpc-root .lx-cost b { font: 600 2.2rem/1 var(--font-display); color: #F4F7FF; }
+.lpc-root .lx-faq { display: grid; column-gap: clamp(32px, 6vw, 88px); align-items: start; }
+.lpc-root .lx-faq details { border-top: 1px solid var(--c-line); }
+.lpc-root .lx-faq summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 16px; padding: 18px 0; font: 600 1.08rem/1.35 var(--font-display); color: #F4F7FF; }
+.lpc-root .lx-faq summary::-webkit-details-marker { display: none; }
+.lpc-root .lx-faq summary::after { content: "+"; color: #64D8CB; font-size: 1.3rem; line-height: 1; }
+.lpc-root .lx-faq details[open] summary::after { content: "\2212"; }
+.lpc-root .lx-faq details p { margin: 0; padding-bottom: 20px; }
+.lpc-root .lx-close { min-height: 460px; display: flex; align-items: flex-end; padding: 28px 0; background: #0B1026 url("demo-cg-lanterns.svg") center 40% / cover no-repeat; }
+.lpc-root .lx-close .ui-wrap { width: 100%; }
+.lpc-root .lx-close .lpc-band-pane { margin: 0; }
+.lpc-root .lx-close h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); margin: 0 0 6px; }
+.lpc-root .lx-close p { margin: 0; color: #DDE2F7; }
+@media (min-width: 860px) {
+  .lpc-root .lx-pair, .lpc-root .lx-tools, .lpc-root .lx-faq { grid-template-columns: 1fr 1fr; }
+  .lpc-root .lx-price { grid-template-columns: 6fr 5fr; }
+}
+
+/* ---- Pro: two open columns, one offer */
+.px-hero { max-width: 760px; margin: 0 0 clamp(28px, 4vw, 52px); }
+.px-hero h1 { font-size: clamp(2.1rem, 5vw, 3.4rem); line-height: 1.05; margin: 0 0 14px; }
+.px-hero p { font-size: 1.1rem; color: var(--c-muted); margin: 0; max-width: 60ch; }
+.px-table { width: 100%; border-collapse: collapse; }
+.px-table th, .px-table td { text-align: left; padding: 15px 16px 15px 0; border-top: 1px solid color-mix(in srgb, var(--c-ink) 14%, transparent); vertical-align: top; font-weight: 500; }
+.px-table thead th { border: 0; font: 600 1.4rem/1.2 var(--font-display); }
+.px-table tbody th { color: var(--c-muted); width: 34%; }
+.px-table td:last-child { font-weight: 700; }
+.px-buy { margin-top: clamp(28px, 4vw, 48px); display: grid; gap: 28px clamp(32px, 6vw, 88px); }
+.px-price { font: 600 clamp(2.4rem, 6vw, 3.6rem)/1 var(--font-display); }
+.px-buy h2 { margin: 0 0 8px; font-size: 1.5rem; }
+.px-buy p { color: var(--c-muted); max-width: 56ch; margin: 8px 0 16px; }
+.px-form { display: grid; gap: 12px; justify-items: start; max-width: 520px; }
+.px-form .ui-field { width: 100%; }
+@media (min-width: 860px) { .px-buy { grid-template-columns: 1fr 1fr; } }

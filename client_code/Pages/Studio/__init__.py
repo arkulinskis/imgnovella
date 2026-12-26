@@ -1,7 +1,7 @@
 from anvil import *
 
 from ._anvil_designer import StudioTemplate
-from ... import router, state
+from ... import lifetime, router, state
 
 
 class Studio(StudioTemplate):
@@ -35,6 +35,7 @@ class Studio(StudioTemplate):
         self.list.items = stories
         self.count_line.text = "%d of %d on %s" % (len(stories), L["novels"], L["label"])
         self.plan_card.visible = L.get("plan") != "pro"
+        self.pro_link_text.text = "Pro, $29 once" if lifetime.gate_on() else "See Pro"
         self.plan_line.text = ("Pictures up to 400 × 600, %d novels, %d pictures each, and a small \"Made with "
                                "ImgNovella\" credit on exports." % (L["novels"], L["images"]))
 
