@@ -57,7 +57,8 @@ Built on [Anvil](https://anvil.works).
   - **Check:** finds dead ends, choices to nowhere, unreachable scenes, deleted pictures/characters, unknown variables and broken conditions,
     and characters who speak without being on stage (it follows every path through the story).
   - **Scene depth** (Settings, off by default): background and characters shift a little with the pointer or tilt; never when the
-    reader prefers less motion. **Embed** (Settings, off by default): an iframe (`/_/api/embed/<slug>`) for other websites.
+    reader prefers less motion. **Embed** (Settings, off by default): an iframe (`/_/api/embed/<slug>`) for other websites; reads there are
+    counted apart from the plays, for the creator only.
   - **Playtest:** full-screen player from the start or any scene, with live, editable variables and a scene jumper.
   - **Publish:** freezes a snapshot for readers (errors block it); keep editing privately, publish again to update.
   - **Package & sell:** downloads the novel as one self-contained HTML file or an itch.io-ready .zip (index.html + README),
@@ -74,7 +75,8 @@ Built on [Anvil](https://anvil.works).
 - **Plans:** Free = pictures up to 400 × 600 (either way round), 5 novels, 40 pictures each, 10 sounds of up to 1 MB,
   "Made with ImgNovella" on exports. Pro = 1200 × 1800, 100 novels, 300 pictures, 60 sounds of up to 4 MB, credit can be removed.
   One Pro, two ways in: an admin switches it on (`#pro` sends a request), or, once the App Secret `stripe_secret_key` is set, it costs
-  **$29 once** (server_code/Lifetime.py). Beta links, test readers, 3D, depth and embeds are free for everyone.
+  **$29 once** (server_code/Lifetime.py). Test readers, 3D, depth, Read aloud and embeds are free for everyone; a beta link too
+  (Free: 1 novel at a time and 60 notes, Pro: every novel).
 - **Guide** (`#guide`): concepts, conditions, text tags, reader controls, a "Coming from Ren'Py" table, selling.
 
 **For everyone:** landing page (creators + readers), sign-up with email and password or Google, profile (name, one-line bio),

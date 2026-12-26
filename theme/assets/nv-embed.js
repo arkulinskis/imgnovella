@@ -8,5 +8,12 @@
     if (/^a[0-9a-f]+$/.test(key || '')) return D.api + '/audio?k=' + key;
     return '';
   }
-  NV.mount(document.getElementById('nv'), D.story, { resolve: url, storageKey: D.slug, meta: { title: D.title, author: D.author }, branding: true });
+  var sent = {};
+  function count(what) {   // totals for the creator, once per page view; a failed count must never disturb the story
+    if (sent[what]) return;
+    sent[what] = 1;
+    fetch(D.api + '/embed-count/' + D.slug + '/' + what, { method: 'POST', keepalive: true, credentials: 'omit' }).catch(function (e) { console.warn('embed count: ' + e.message); });
+  }
+  NV.mount(document.getElementById('nv'), D.story, { resolve: url, storageKey: D.slug, meta: { title: D.title, author: D.author }, branding: true,
+    onStart: function () { count('starts'); }, onEnding: function () { count('endings'); } });
 })();

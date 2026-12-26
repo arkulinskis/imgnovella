@@ -249,6 +249,28 @@ def scene_counts(r):
         return {"r": {}, "l": {}}
 
 
+def embed_counts(r):
+    """{"starts", "endings"}: reads on other websites, kept under "e" in the same column as scene_counts."""
+    try:
+        v = (r["scene_counts"] or {}).get("e") or {}
+    except Exception as e:  # column not created yet
+        print("embed_counts: %r" % (e,))
+        v = {}
+    return {k: int(v.get(k) or 0) for k in ("starts", "endings")}
+
+
+@tables.in_transaction
+def bump_embed(r, what):
+    counts = embed_counts(r)
+    counts[what] += 1
+    try:
+        r["scene_counts"] = dict(scene_counts(r), e=counts)
+    except tables.TransactionConflict:
+        raise   # Anvil runs the transaction again
+    except Exception as e:  # the column arrives with the schema change
+        print("bump_embed: %r" % e)
+
+
 def claude_info(r):
     """stories.claude (added 2026-12-19: how Claude made this draft), guarded like choice_counts so the studio keeps
     working until the schema change is accepted."""
@@ -396,7 +418,7 @@ def get_story(story_id):
     c["changes"] = bool(r["published"]) and r["published"] != r["data"]
     from . import Sounds
     return C.ok(story=c, data=r["data"] or blank_story(), images=[_image(i) for i in imgs], sounds=Sounds.list_for(r),
-                limits=C.limits(r["owner"]), genres=GENRES, ratings=RATINGS, choice_counts=choice_counts(r), scene_counts=scene_counts(r),
+                limits=C.limits(r["owner"]), genres=GENRES, ratings=RATINGS, choice_counts=choice_counts(r), scene_counts=scene_counts(r), embed_counts=embed_counts(r),
                 ending_counts=r["ending_counts"] or {})
 
 
@@ -644,7 +666,7 @@ def _bump_scene(r, reached, left, last):
     if last:
         counts["l"][last] = int(counts["l"].get(last, 0)) + 1
     try:
-        r["scene_counts"] = counts
+        r["scene_counts"] = dict(counts, e=embed_counts(r))
     except tables.TransactionConflict:
         raise   # Anvil runs the transaction again
     except Exception as e:  # the column arrives with the schema change

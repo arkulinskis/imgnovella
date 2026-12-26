@@ -6,7 +6,10 @@ escaped by the player (nv-runtime.js), and the Content-Security-Policy lets the 
 no inline script, so nothing a creator types can run. The app itself still can't be framed (allow_embedding: false).
 
 Only for novels that are published, not taken down, and whose creator switched on Settings -> "Let other sites show it"
-(settings.embed of the working copy, so switching it off stops every embed at once). Reads here don't count as plays.
+(settings.embed of the working copy, so switching it off stops every embed at once).
+
+Reads here are counted apart from the plays (Stories.embed_counts, only the creator sees them): anyone can call the counting
+address, so it must never move a novel up in Discover. Only totals are kept, nothing about the reader or the website.
 """
 import json
 import re
@@ -16,6 +19,7 @@ from anvil.tables import app_tables
 
 from . import ApiKeys
 from . import common as C
+from . import Stories
 
 SLUG = re.compile(r"^[0-9a-f]{8}$")
 
@@ -36,10 +40,10 @@ def allowed(r):
 
 
 def page(body, app, title, status=200):
-    host = re.match(r"^https?://[^/]+", app)
-    src = host.group(0) if host else "'self'"
+    hosts = [m.group(0) for m in (re.match(r"^https?://[^/]+", x) for x in _origins()) if m]
+    src = " ".join(sorted(set(hosts))) or "'self'"   # the app and its API can have different addresses
     csp = ("default-src 'none'; base-uri 'none'; form-action 'none'; script-src %s; style-src %s 'unsafe-inline' https://fonts.googleapis.com; "
-           "font-src https://fonts.gstatic.com; img-src %s data:; media-src %s; frame-ancestors *" % (src, src, src, src))
+           "font-src https://fonts.gstatic.com; img-src %s data:; media-src %s; connect-src %s; frame-ancestors *" % (src, src, src, src, src))
     html = ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
             "<meta name=\"robots\" content=\"noindex\"><title>%s</title>"
             "<link href=\"https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&amp;family=Nunito:wght@400;700;800&amp;display=swap\" rel=\"stylesheet\">"
@@ -64,3 +68,12 @@ def embed(slug, **kw):
             "<script type=\"application/json\" id=\"nv-data\">%s</script><script src=\"%s/_/theme/nv-runtime.js\"></script>"
             "<script src=\"%s/_/theme/nv-embed.js\"></script>" % (_esc(link), _esc(link), data, _esc(app), _esc(app)))
     return page(body, app, r["title"])
+
+
+@anvil.server.http_endpoint("/embed-count/:slug/:what", methods=["POST"])
+def embed_count(slug, what, **kw):
+    r = app_tables.stories.get(slug=slug) if isinstance(slug, str) and SLUG.match(slug) else None
+    if what not in ("starts", "endings") or r is None or not allowed(r):
+        return anvil.server.HttpResponse(404, "Not found", headers={"Content-Type": "text/plain"})
+    Stories.bump_embed(r, what)
+    return anvil.server.HttpResponse(200, "ok", headers={"Content-Type": "text/plain", "Cache-Control": "no-store"})

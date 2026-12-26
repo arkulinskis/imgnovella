@@ -701,7 +701,13 @@ page = EMB(slug=sl["slug"])
 assert page.status == 200 and "<script>alert" not in page.body and "frame-ancestors *" in page.headers["Content-Security-Policy"]
 assert "'unsafe-inline'" not in page.headers["Content-Security-Policy"].split("script-src")[1].split(";")[0]
 row["title"] = title0
+CNT = anvil.server.ENDPOINTS["/embed-count/:slug/:what"]
+plays0, scenes0 = row["plays"], M["Stories"].scene_counts(row)
+assert CNT(slug=sl["slug"], what="starts").status == 200 and CNT(slug=sl["slug"], what="starts").status == 200 and CNT(slug=sl["slug"], what="endings").status == 200
+assert M["Stories"].embed_counts(row) == {"starts": 2, "endings": 1} and row["plays"] == plays0 and M["Stories"].scene_counts(row) == scenes0, "embed reads are counted apart"
+assert CNT(slug=sl["slug"], what="plays").status == 404 and CNT(slug="../x", what="starts").status == 404
 row["hidden"] = True
+assert CNT(slug=sl["slug"], what="starts").status == 404
 assert EMB(slug=sl["slug"]).status == 404, "a novel that was taken down leaves every embed"
 row["hidden"] = False
 assert EMB(slug="../x").status == 404
