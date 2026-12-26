@@ -55,7 +55,9 @@ def load():
 
 
 def remove(remember=True):
+    from . import BetaNotes
     for s in app_tables.stories.search(is_demo=True):
+        BetaNotes.remove_for(s)
         for t in (app_tables.likes, app_tables.reports, app_tables.images, app_tables.sounds):
             for x in t.search(story=s):
                 x.delete()

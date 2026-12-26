@@ -1,0 +1,7 @@
+/* nv-embed.css: the embeddable player page (server_code/Embed.py) */
+html, body { margin: 0; height: 100%; background: #0B1026; overflow: hidden; }
+#nv { position: fixed; inset: 0 0 26px; }
+.em-bar { position: fixed; inset: auto 0 0; height: 26px; margin: 0; padding: 0 12px; display: flex; justify-content: space-between; align-items: center; background: #0B1026; }
+.em-bar a, .em-gone a { font: 600 12px/1 system-ui, sans-serif; color: #B9AFFF; }
+.em-gone { height: 100%; display: grid; place-content: center; justify-items: center; gap: 8px; color: #F4F7FF; font: 500 16px/1.4 system-ui, sans-serif; text-align: center; }
+.em-gone a { font-size: 14px; }

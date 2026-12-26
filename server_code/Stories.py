@@ -175,7 +175,8 @@ def clean_story(data):
     settings.update({"accent": st.get("accent") if HEX.match(str(st.get("accent") or "")) else "#ff4f8b",
                      "cps": int(_num(st.get("cps"), 0, 200, 45)), "credits": _s(st.get("credits"), 1500),
                      "title_img": _field(st.get("title_img"), "img"), "title_music": _s(st.get("title_music"), 30),
-                     "branding": st.get("branding") is not False, "choice_stats": st.get("choice_stats") is not False})
+                     "branding": st.get("branding") is not False, "depth": st.get("depth") is True, "embed": st.get("embed") is True,
+                     "choice_stats": st.get("choice_stats") is not False})
     scenes = [s for s in (_scene(x) for x in (data.get("scenes") or [])[:400]) if s]
     seen, uniq = set(), []
     for s in scenes:
@@ -233,6 +234,17 @@ def choice_counts(r):
         return {}
 
 
+def scene_counts(r):
+    """stories.scene_counts (added 2026-12-25): {"r": {scene id: readers who got there}, "l": {scene id: readers whose last
+    scene it is}}. Guarded like choice_counts until the schema change is accepted."""
+    try:
+        v = r["scene_counts"] or {}
+        return {"r": dict(v.get("r") or {}), "l": dict(v.get("l") or {})}
+    except Exception as e:  # column not created yet; log so a real read error is traceable
+        print("scene_counts: %r" % (e,))
+        return {"r": {}, "l": {}}
+
+
 def claude_info(r):
     """stories.claude (added 2026-12-19: how Claude made this draft), guarded like choice_counts so the studio keeps
     working until the schema change is accepted."""
@@ -268,7 +280,7 @@ def card(r, me=None):
 
 def blank_story():
     return clean_story({
-        "settings": {"orientation": "portrait", "textbox": "sakura", "accent": "#ff4f8b", "cps": 45},
+        "settings": {"orientation": "portrait", "textbox": "sakura", "accent": "#ff4f8b", "cps": 45, "depth": True},
         "chars": [{"id": "c_you", "name": "[player]", "color": "#3cc6c0", "poses": []}],
         "vars": [{"name": "player", "type": "text", "init": "Aki", "note": "The reader's name"}],
         "start": "s_start",
@@ -380,7 +392,8 @@ def get_story(story_id):
     c["changes"] = bool(r["published"]) and r["published"] != r["data"]
     from . import Sounds
     return C.ok(story=c, data=r["data"] or blank_story(), images=[_image(i) for i in imgs], sounds=Sounds.list_for(r),
-                limits=C.limits(r["owner"]), genres=GENRES, ratings=RATINGS, choice_counts=choice_counts(r))
+                limits=C.limits(r["owner"]), genres=GENRES, ratings=RATINGS, choice_counts=choice_counts(r), scene_counts=scene_counts(r),
+                ending_counts=r["ending_counts"] or {})
 
 
 @anvil.server.callable(require_user=True)
@@ -493,6 +506,8 @@ def copy_story(r, me, title, data=None):
 
 
 def delete_story_rows(r):
+    from . import BetaNotes
+    BetaNotes.remove_for(r)
     for t in (app_tables.likes, app_tables.reports, app_tables.images, app_tables.sounds):
         for x in t.search(story=r):
             x.delete()
@@ -577,6 +592,8 @@ def record_play(slug, event, ending_id=None):
         return C.ok()  # creators testing their own novel don't count
     if event == "choice":
         return _record_choice(r, slug, ending_id)
+    if event == "scene":
+        return _record_scene(r, slug, ending_id)
     done = anvil.server.session.get("played") or []
     key = "%s:%s:%s" % (slug, event, ending_id or "")
     if key in done or C.rate_limited("record_play", 60, 3600):
@@ -588,7 +605,45 @@ def record_play(slug, event, ending_id=None):
         counts = dict(r["ending_counts"] or {})
         counts[ending_id] = int(counts.get(ending_id, 0)) + 1
         r["ending_counts"] = counts
+        _record_scene(r, slug, None)   # finished: this reader didn't stop halfway
     return C.ok()
+
+
+def _record_scene(r, slug, scene_id):
+    """Where readers get to and where they stop: +1 for a scene once per visit, and this visit's "last scene" moves along
+    (scene_id None = they reached an ending, so they stopped nowhere). Only counts are kept, nothing about the reader."""
+    if scene_id is not None:
+        scene = next((s for s in ((r["published"] or {}).get("scenes") or []) if s.get("id") == scene_id), None) if isinstance(scene_id, str) else None
+        if scene is None or C.rate_limited("record_scene", 600, 3600):
+            return C.ok()
+        if scene.get("ending"):
+            return C.ok()   # endings have their own count
+    walk = dict(anvil.server.session.get("walk") or {})
+    mine = walk.get(slug) or {"been": [], "last": None}
+    first = scene_id is not None and scene_id not in mine["been"]
+    if mine["last"] == scene_id and not first:
+        return C.ok()
+    _bump_scene(r, scene_id if first else None, mine["last"], scene_id)
+    walk[slug] = {"been": (mine["been"] + ([scene_id] if first else []))[-400:], "last": scene_id}
+    getattr(anvil.server, "session")["walk"] = dict(list(walk.items())[-6:])
+    return C.ok()
+
+
+@tables.in_transaction
+def _bump_scene(r, reached, left, last):
+    counts = scene_counts(r)
+    if reached:
+        counts["r"][reached] = int(counts["r"].get(reached, 0)) + 1
+    if left:
+        counts["l"][left] = max(0, int(counts["l"].get(left, 0)) - 1)
+    if last:
+        counts["l"][last] = int(counts["l"].get(last, 0)) + 1
+    try:
+        r["scene_counts"] = counts
+    except tables.TransactionConflict:
+        raise   # Anvil runs the transaction again
+    except Exception as e:  # the column arrives with the schema change
+        print("record_scene: %r" % e)
 
 
 def _record_choice(r, slug, choice_id):

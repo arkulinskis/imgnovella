@@ -705,7 +705,7 @@ def bottle():
             ], ending=end("bad", "The Tide Takes It", "You'll never know how that letter ended. Neither will Mira.")),
             scene("b_sunset", "Sunset", 0, 570, [
                 step("music", track="romance"),
-                step("jump", "brave >= 3 and found", to="b_true"),
+                step("jump", "brave >= 2 and found", to="b_true"),
                 say("hana", "I missed you. Every single summer.", "shy"),
                 say("mira", "I missed you too, you idiot. Why didn't you write?", "happy"),
             ], ending=end("good", "Ten Summers Late", "Some letters take ten years to arrive. This one was worth the wait.")),

@@ -627,6 +627,89 @@ for r in list(T.stories.search(owner=ana)):
     if r.get_id() != base["id"]:
         M["Stories"].delete_story_rows(r)
 
+# ---------------------------------------------------------------------------------- where readers stop, beta links, embeds
+as_user(None)
+sl = [c for c in call("library")["stories"] if c["title"] == "The Last Train Home"][0]
+row = T.stories.get(slug=sl["slug"])
+sc = [s["id"] for s in row["published"]["scenes"] if not s["ending"]]
+fin = [s["id"] for s in row["published"]["scenes"] if s["ending"]][0]
+ok(call("record_play", sl["slug"], "scene", sc[0]))
+ok(call("record_play", sl["slug"], "scene", sc[0]))
+ok(call("record_play", sl["slug"], "scene", sc[1]))
+ok(call("record_play", sl["slug"], "scene", "nope"))
+assert M["Stories"].scene_counts(row) == {"r": {sc[0]: 1, sc[1]: 1}, "l": {sc[0]: 0, sc[1]: 1}}, "once per visit; the last scene moves along"
+ok(call("record_play", sl["slug"], "ending", fin))
+assert M["Stories"].scene_counts(row)["l"][sc[1]] == 0, "a finished reader stopped nowhere"
+
+as_user(ana)
+one = ok(call("create_story", "Beta One"))["story"]
+two = ok(call("create_story", "Beta Two"))["story"]
+assert ok(call("get_story", one["id"]))["data"]["settings"]["depth"] is True, "new novels have depth"
+assert M["Stories"].clean_story({"settings": {}})["settings"]["depth"] is False, "older novels stay as they were"
+assert not ok(call("beta_state", one["id"]))["beta"]["open"]
+b1 = ok(call("beta_link", one["id"], "open", "Is the start too slow?"))["beta"]
+assert b1["open"] and len(b1["token"]) >= 16
+bad(call("beta_link", two["id"], "open"), "Free: one open beta link at a time")
+as_user(bob)
+bad(call("beta_state", one["id"]))
+bad(call("beta_link", one["id"], "close"))
+as_user(None)
+assert denied("beta_state", one["id"]) and denied("beta_note_done", "x", True)
+pl = ok(call("beta_play", b1["token"]))
+assert pl["title"] == "Beta One" and pl["ask"] and "@" not in json.dumps(pl)
+bad(call("beta_play", "x" * 22))
+bad(call("beta_play", None))
+bad(call("beta_note", b1["token"], {"text": ""}))
+ok(call("beta_note", b1["token"], {"text": "<img src=x onerror=alert(1)>", "kind": "evil", "scene": "s_start", "k": "a2", "line": "This is", "name": "Kim"}))
+ok(call("beta_note", b1["token"], {"text": "", "kind": "love", "scene": "bad id!", "k": 5}))
+as_user(ana)
+ns = ok(call("beta_state", one["id"]))["beta"]
+assert ns["opens"] == 1 and len(ns["notes"]) == 2 and {n["scene"] for n in ns["notes"]} == {"s_start", ""}
+assert ok(call("beta_note_done", ns["notes"][0]["id"], True))["note"]["done"] is True
+as_user(bob)
+bad(call("beta_note_done", ns["notes"][0]["id"], False))
+ok(call("beta_note_delete", ns["notes"][0]["id"]))
+as_user(ana)
+assert len(ok(call("beta_state", one["id"]))["beta"]["notes"]) == 2, "someone else can't delete a note"
+b2 = ok(call("beta_link", one["id"], "new"))["beta"]
+as_user(None)
+bad(call("beta_play", b1["token"]), "the old address stops working")
+C_ROW(one["id"])["hidden"] = True
+bad(call("beta_play", b2["token"]), "a novel that was taken down has no beta link")
+C_ROW(one["id"])["hidden"] = False
+as_user(ana)
+ok(call("beta_link", one["id"], "close"))
+ok(call("beta_link", two["id"], "open"))
+ok(call("delete_story", one["id"]))
+assert not [n for n in T.beta_notes.search()], "deleting a novel deletes its notes"
+
+EMB = anvil.server.ENDPOINTS["/embed/:slug"]
+assert EMB(slug=sl["slug"]).status == 404, "embedding is the creator's choice"
+d2 = json.loads(json.dumps(row["data"]))
+d2["settings"]["embed"] = True
+row["data"] = d2
+title0, row["title"] = row["title"], "</script><script>alert(1)</script>"
+page = EMB(slug=sl["slug"])
+assert page.status == 200 and "<script>alert" not in page.body and "frame-ancestors *" in page.headers["Content-Security-Policy"]
+assert "'unsafe-inline'" not in page.headers["Content-Security-Policy"].split("script-src")[1].split(";")[0]
+row["title"] = title0
+row["hidden"] = True
+assert EMB(slug=sl["slug"]).status == 404, "a novel that was taken down leaves every embed"
+row["hidden"] = False
+assert EMB(slug="../x").status == 404
+ok(call("delete_story", two["id"]))
+
+# Pro: given by an admin, or bought once while payments are on
+LT = M["Lifetime"]
+assert call("get_me")["plan"] == "free", "payments off: Free as always"
+anvil.secrets.SECRETS["stripe_secret_key"] = "sk_test_abc123"
+assert call("get_me")["plan"] == "free"
+buy = T.lifetime_purchases.add_row(user=ana, status="paid", created=now)
+assert call("get_me")["plan"] == "pro" and call("get_me")["limits"]["beta_links"] == 100
+buy.delete()
+del anvil.secrets.SECRETS["stripe_secret_key"]
+assert call("get_me")["plan"] == "free"
+
 # ---------------------------------------------------------------------------------- Privacy & Terms
 if "legal_server" in M:
     as_user(ana)
@@ -637,7 +720,7 @@ if "legal_server" in M:
 
 # ---------------------------------------------------------------------------------- every callable is covered by a permission check
 # A callable that changes data without require_user / a C.require_* check is a security hole. List the public ones here.
-PUBLIC = {"count_visit", "log_client_error", "session_ping", "get_me", "submit_feedback", "library", "get_play", "record_play", "report_story", "creator_page", "legal_state", "legal_accept"}
+PUBLIC = {"count_visit", "log_client_error", "session_ping", "get_me", "submit_feedback", "library", "get_play", "record_play", "report_story", "creator_page", "beta_play", "beta_note", "legal_state", "legal_accept", "lifetime_status", "lifetime_confirm"}
 for name, (f, need) in sorted(anvil.server.CALLABLES.items()):
     if name in PUBLIC:
         continue

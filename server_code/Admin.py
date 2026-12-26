@@ -29,7 +29,7 @@ def admin_overview():
 def _user(u):
     return {"id": u.get_id(), "email": u["email"], "name": C.name_of(u), "is_admin": C.is_admin(u),
             "enabled": u["enabled"] is not False, "joined": C.iso(u["signed_up"]), "last_seen": C.iso(u["last_seen"]),
-            "plan": C.plan_of(u), "novels": len(app_tables.stories.search(owner=u))}
+            "plan": "pro" if u["plan"] == "pro" else "free", "novels": len(app_tables.stories.search(owner=u))}
 
 
 @anvil.server.callable(require_user=True)

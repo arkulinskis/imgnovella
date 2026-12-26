@@ -123,7 +123,7 @@
       }).join('') + '</div>' +
       (st.cg ? '<div class="nvp-cg on"><img alt="" src="' + esc(NVT.img(st.cg)) + '"></div>' : '') +
       (st.say ? '<div class="nvp-box' + (who ? '' : ' narration') + '">' + (who ? '<div class="nvp-name" style="--who:' + esc(who.color) + ';--who-ink:' + NV.inkFor(who.color) + '">' + esc(NV.plain(who.name, { player: 'Aki' })) + '</div>' : '') +
-        '<div class="nvp-text">' + NV.format(st.say.text || '…', ED.sampleVars(data)).replace(/class="nvp-c"/g, 'class="nvp-c on"') + '</div></div>' : '') +
+        '<div class="nvp-text">' + NV.html(st.say.text || '…', ED.sampleVars(data)).replace(/class="nvp-c"/g, 'class="nvp-c on"') + '</div></div>' : '') +
       (st.game ? '<div class="nvp-game" style="--g1:' + esc(st.game.c1 || '#ff4f8b') + ';--g2:' + esc(st.game.c2 || '#3cc6c0') + ';--g3:' + esc(st.game.c3 || '#fff') + ';--g3i:' + NV.inkFor(st.game.c3 || '#fff') + ';--g2i:' + NV.inkFor(st.game.c2 || '#3cc6c0') + '"><div class="nvp-g-card"><div class="nvp-g-head"><small>Mini-game</small><h3>' +
         esc(st.game.title || (NV.GAMES[st.game.game] || ['Mini-game'])[0]) + '</h3><p>' + esc(st.game.prompt || (NV.GAMES[st.game.game] || ['', ''])[1]) + '</p></div><p class="nvp-g-status">' + ['Easy', 'Normal', 'Hard'][st.game.diff || 0] + '</p></div></div>' : '') +
       '</div></div>';

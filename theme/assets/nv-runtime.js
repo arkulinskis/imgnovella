@@ -164,7 +164,7 @@ function NovellaRuntime() {
     while (stack.length) out += '</' + stack.pop().split(' ')[0] + '>';
     return { html: out, count: count, pauses: pauses };
   }
-  RT.format = function (text, vars) { return markup(interpolate(text, vars || {})).html; };
+  RT.html = function (text, vars) { return markup(interpolate(text, vars || {})).html; };
   RT.plain = function (text, vars) {
     return interpolate(text, vars || {}).replace(/\{\/?(color|big|small|shake|w)(=[^}]*)?\}/g, '').replace(/\*\*|\*/g, '');
   };
@@ -917,6 +917,7 @@ function NovellaRuntime() {
       focusSpeaker();
       var text = txt(x.text), m = markup(text), name = c ? charName(c) : '';
       st.log.push({ who: name, color: c ? c.color : '', text: RT.plain(x.text, st.vars) });
+      if (opts.onLine) try { opts.onLine({ scene: st.scene, k: x.k || '', who: name, text: RT.plain(x.text, st.vars) }); } catch (e) {}
       if (st.log.length > 80) st.log.shift();
       box.hidden = false; $('[data-qm]').hidden = false;
       var nm = $('[data-name]');
@@ -956,6 +957,11 @@ function NovellaRuntime() {
       })(start);
       return true;
     }
+    /* route autopilot (the editor's Routes tab): the steps of a route in order, [{kind: choice|win|lose|type, id, label}].
+       It lets go as soon as the reader does something else. Exports never set it. */
+    var auto = opts.routeSeq ? opts.routeSeq.slice() : null;
+    function routed(kinds) { return auto && auto.length && kinds.indexOf(auto[0].kind) >= 0 ? auto[0] : null; }
+    function walk(fn) { var my = gen; setTimeout(function () { if (my === gen && !destroyed) { auto.shift(); fn(); } }, 700); }
     function game(x) {
       st.i--; snapshot(); st.i++;  // Back from the next line returns to just before the game
       setMode('skip', false); setMode('auto', false);
@@ -970,6 +976,17 @@ function NovellaRuntime() {
         var to = win ? x.win : x.lose;
         if (to && scenes[to]) goScene(to); else run();
       });
+      var rg = routed(['win', 'lose']);
+      if (rg) {
+        toast('Route: mini-game ' + (rg.kind === 'win' ? 'won' : 'lost'), 1400);
+        walk(function () {
+          if (gameRun) gameRun.destroy();
+          gameRun = null; el.hidden = true;
+          if (x.var) st.vars[x.var] = rg.kind === 'win';
+          var to = rg.kind === 'win' ? x.win : x.lose;
+          if (to && scenes[to]) goScene(to); else run();
+        });
+      }
       return true;
     }
     function card(x, my) {
@@ -996,6 +1013,8 @@ function NovellaRuntime() {
         el.hidden = true; el.innerHTML = ''; el.className = 'nvp-choices';
         run();
       };
+      var ri = routed(['type']);
+      if (ri) { inp.value = ri.value == null ? inp.value : ri.value; walk(function () { el.querySelector('form').onsubmit({ preventDefault: function () {} }); }); }
       return true;
     }
     function visibleChoices(sc) {
@@ -1041,6 +1060,11 @@ function NovellaRuntime() {
         if (btn) btn.classList.add('nvp-route');
         setTimeout(function () { if (myg === gen && !destroyed && !choicesEl.hidden) choose(hit.c.id); }, 700);
       }
+      var rc = routed(['choice']);
+      if (rc && list.some(function (o) { return !o.locked && o.c.id === rc.id; })) {
+        Array.prototype.forEach.call(choicesEl.querySelectorAll('[data-ch]'), function (b) { if (b.getAttribute('data-ch') === rc.id) b.classList.add('nvp-route'); });
+        walk(function () { choose(rc.id); });
+      } else auto = null;
     }
     function choose(id) {
       var sc = scene(), c = (sc.choices || []).filter(function (x) { return x.id === id; })[0];
@@ -1255,6 +1279,8 @@ function NovellaRuntime() {
         '<label>Text size</label>' + seg('size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]) +
         '<label>Music <output>' + Math.round(p.music * 100) + '%</output></label><input type="range" min="0" max="1" step="0.05" data-vol="music" value="' + p.music + '">' +
         '<label>Sound effects <output>' + Math.round(p.sfx * 100) + '%</output></label><input type="range" min="0" max="1" step="0.05" data-vol="sfx" value="' + p.sfx + '">' +
+        (S.depth === true ? '<label>Scene depth</label>' + '<div class="nvp-seg">' + [[true, 'Moves gently'], [false, 'Still']].map(function (o) {
+          return '<button type="button" data-pref="depth" data-val="' + o[0] + '" class="' + ((p.depth !== false) === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>' : '') +
         '<label>Skip</label>' + seg('skipAll', [[false, 'Only text I\'ve read'], [true, 'Everything']]) +
         '<div class="nvp-btns"><button type="button" data-act="fullscreen">Full screen</button><button type="button" data-act="forget">Forget my progress</button></div>' +
         '<p class="nvp-keys">Keys: Space / Enter next · Backspace back · H history · A auto · S skip (or hold Ctrl) · Esc menu · 1-9 choose</p></div>', 'settings');
@@ -1349,12 +1375,39 @@ function NovellaRuntime() {
       if (v === 'sfx') Audio.sfx('pop');
     });
 
+    /* scene depth (settings.depth, off for every novel made before 2026-12-25): the background and the characters shift
+       a little against each other, after the pointer, or in a slow drift on touch screens. Never with reduced motion. */
+    var depthRaf = 0, calmMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    if (S.depth === true) (function () {
+      var x = 0, y = 0, tx = 0, ty = 0, hover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
+      function on() { return P.prefs.depth !== false && !(calmMq && calmMq.matches); }
+      function aim(e) {
+        if (e.pointerType === 'touch') return;
+        var r = stage.getBoundingClientRect();
+        tx = Math.max(-1, Math.min(1, (e.clientX - r.left) / r.width * 2 - 1)); ty = Math.max(-1, Math.min(1, (e.clientY - r.top) / r.height * 2 - 1));
+      }
+      function away() { tx = 0; ty = 0; }
+      root.addEventListener('pointermove', aim); root.addEventListener('pointerleave', away);
+      (function tick(now) {
+        if (destroyed) return;
+        depthRaf = requestAnimationFrame(tick);
+        if (document.hidden) return;
+        var go = on();
+        root.classList.toggle('nvp-depth', go);
+        if (!go) return;
+        if (!hover) { tx = Math.sin(now / 5200) * 0.7; ty = Math.cos(now / 7300) * 0.35; }
+        if (Math.abs(tx - x) + Math.abs(ty - y) < 0.0015) return;
+        x += (tx - x) * 0.07; y += (ty - y) * 0.07;
+        root.style.setProperty('--dx', x.toFixed(4)); root.style.setProperty('--dy', y.toFixed(4));
+      })(performance.now());
+    })();
+
     if (opts.startScene || opts.skipTitle) newGame(opts.startScene || story.start, opts.vars ? clone(opts.vars) : null);
     else titleScreen();
 
     return {
       el: root,
-      destroy: function () { destroyed = true; clearTimers(); Audio.stop(); if (ro) ro.disconnect(); root.remove(); },
+      destroy: function () { destroyed = true; cancelAnimationFrame(depthRaf); clearTimers(); Audio.stop(); if (ro) ro.disconnect(); root.remove(); },
       state: function () { return st ? clone(st) : null; },
       setVar: function (name, val) { if (st) { st.vars[name] = val; } },
       jump: function (id) { if (!st) newGame(id); else { clearTimers(); hideScreen(); choicesEl.hidden = true; goScene(id); } },
@@ -1377,6 +1430,9 @@ function NovellaRuntime() {
     '.nvp-chars{position:absolute;z-index:2;inset:0;pointer-events:none}',
     '.nvp-ch{position:absolute;bottom:0;height:80%;width:max-content;transform:translateX(-50%);transition:left .45s cubic-bezier(.3,.8,.3,1),filter .3s,transform .3s}',
     '.nvp-landscape .nvp-ch{height:94%}',
+    '.nvp-depth .nvp-bg{transform:scale(1.07) translate(calc(var(--dx,0)*-1.5%),calc(var(--dy,0)*-1%))}',
+    '.nvp-depth .nvp-chars{transform:translate(calc(var(--dx,0)*1.7%),calc(var(--dy,0)*.6%));bottom:-1%}.nvp-depth .nvp-ch.talk img{transform:scale(1.02);transform-origin:50% 100%}',
+    '.nvp-depth .nvp-cg img{transform:scale(1.05) translate(calc(var(--dx,0)*-1.2%),calc(var(--dy,0)*-.8%))}',
     '.nvp-ch img{height:100%;width:auto;max-width:none;display:block;filter:drop-shadow(0 calc(var(--u)*6) calc(var(--u)*10) rgba(0,0,0,.25))}',
     '.nvp-ch.noimg{width:calc(var(--u)*120);height:40%;border-radius:calc(var(--u)*60) calc(var(--u)*60) 0 0;background:rgba(255,255,255,.25);border:calc(var(--u)*2) dashed rgba(255,255,255,.7)}',
     '.nvp-ch.noimg img{display:none}.nvp-ch.noimg::after{content:attr(data-label);position:absolute;top:30%;left:0;right:0;text-align:center;font-weight:800;font-size:calc(var(--u)*14)}',

@@ -1,20 +1,5 @@
 allow_embedding: false
 db_schema:
-  visit_days:
-    client: none
-    columns:
-    - admin_ui: {order: 0, width: 140}
-      name: day
-      type: string
-    - admin_ui: {order: 1, width: 120}
-      name: visits
-      type: number
-    - admin_ui: {order: 2, width: 120}
-      name: signed_in
-      type: number
-    indexes: []
-    server: full
-    title: Visits per day
   api_keys:
     client: none
     columns:
@@ -93,6 +78,101 @@ db_schema:
     indexes: []
     server: full
     title: App settings
+  beta_links:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: story
+      target: stories
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: owner
+      target: users
+      type: link_single
+    - admin_ui:
+        order: 2
+        width: 200
+      name: token
+      type: string
+    - admin_ui:
+        order: 3
+        width: 200
+      name: open
+      type: bool
+    - admin_ui:
+        order: 4
+        width: 200
+      name: ask
+      type: string
+    - admin_ui:
+        order: 5
+        width: 200
+      name: opens
+      type: number
+    - admin_ui:
+        order: 6
+        width: 200
+      name: created
+      type: datetime
+    indexes: []
+    server: full
+    title: Beta links
+  beta_notes:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: story
+      target: stories
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: kind
+      type: string
+    - admin_ui:
+        order: 2
+        width: 200
+      name: text
+      type: string
+    - admin_ui:
+        order: 3
+        width: 200
+      name: name
+      type: string
+    - admin_ui:
+        order: 4
+        width: 200
+      name: scene
+      type: string
+    - admin_ui:
+        order: 5
+        width: 200
+      name: line_key
+      type: string
+    - admin_ui:
+        order: 6
+        width: 200
+      name: line
+      type: string
+    - admin_ui:
+        order: 7
+        width: 200
+      name: done
+      type: bool
+    - admin_ui:
+        order: 8
+        width: 200
+      name: created
+      type: datetime
+    indexes: []
+    server: full
+    title: Beta notes
   error_log:
     client: none
     columns:
@@ -255,6 +335,63 @@ db_schema:
     indexes: []
     server: full
     title: Images
+  lifetime_purchases:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: user
+      target: users
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 220
+      name: email
+      type: string
+    - admin_ui:
+        order: 2
+        width: 110
+      name: status
+      type: string
+    - admin_ui:
+        order: 3
+        width: 90
+      name: amount
+      type: number
+    - admin_ui:
+        order: 4
+        width: 70
+      name: currency
+      type: string
+    - admin_ui:
+        order: 5
+        width: 200
+      name: session
+      type: string
+    - admin_ui:
+        order: 6
+        width: 200
+      name: payment_intent
+      type: string
+    - admin_ui:
+        order: 7
+        width: 180
+      name: created
+      type: datetime
+    - admin_ui:
+        order: 8
+        width: 180
+      name: updated
+      type: datetime
+    - admin_ui:
+        order: 9
+        width: 220
+      name: note
+      type: string
+    indexes: []
+    server: full
+    title: Lifetime purchases
   likes:
     client: none
     columns:
@@ -493,6 +630,11 @@ db_schema:
         width: 200
       name: claude
       type: simpleObject
+    - admin_ui:
+        order: 23
+        width: 200
+      name: scene_counts
+      type: simpleObject
     indexes: []
     server: full
     title: Stories
@@ -598,6 +740,27 @@ db_schema:
     indexes: []
     server: full
     title: Users
+  visit_days:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 140
+      name: day
+      type: string
+    - admin_ui:
+        order: 1
+        width: 120
+      name: visits
+      type: number
+    - admin_ui:
+        order: 2
+        width: 120
+      name: signed_in
+      type: number
+    indexes: []
+    server: full
+    title: Visits per day
 metadata:
   description: 'Make visual novels in your browser: scenes, characters, branching choices and multiple endings. Share a link
     or export a playable HTML game to sell. No scripting.'
@@ -606,6 +769,8 @@ metadata:
 name: ImgNovella
 native_deps:
   head_html: |
+    <link rel="stylesheet" href="_/theme/nd.css?v=5bbedab50d">
+    <script defer src="_/theme/nd-stage.js?v=001b9dac4b"></script>
     <script src="_/theme/legal-kit.js?v=ce2cfef4a2"></script>
     <!-- seo:start (APP_MAKER/seo: edit seo/apps/imgnovella.json and run seo.py, not here) -->
     <link rel="canonical" href="https://imgnovella.arvifun.com/">

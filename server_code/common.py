@@ -115,20 +115,30 @@ def set_setting(key, value):
 # ----------------------------------------------------------------------------------------------- plans
 # Free creators: pictures fit in 400 x 600 (either way round), 5 novels, 40 pictures per novel, exports carry
 # a small "Made with ImgNovella" credit. Pro (granted by an admin in Admin -> Users): bigger pictures, more of
-# everything, and the credit can be turned off. Keep in step with the Pro page (web/pages/pro.html).
+# everything, a beta link on every novel, and the credit can be turned off. Pro is also what the one-time payment buys
+# (lifetime_config.py): one offer, one set of limits. Keep in step with Pages/Pro and lifetime_config.PAID.
 PLANS = {
     "free": {"label": "Free", "long": 600, "short": 400, "max_kb": 600, "novels": 5, "images": 40, "branding": True,
-             "sound_kb": 1024, "sounds": 10},
+             "sound_kb": 1024, "sounds": 10, "beta_links": 1, "beta_notes": 60},
     "pro": {"label": "Pro", "long": 1800, "short": 1200, "max_kb": 2500, "novels": 100, "images": 300, "branding": False,
-            "sound_kb": 4096, "sounds": 60},
+            "sound_kb": 4096, "sounds": 60, "beta_links": 100, "beta_notes": 2000},
 }
 
 
 def plan_of(user):
-    return "pro" if user is not None and user["plan"] == "pro" else "free"
+    """"pro" when an admin gave it (users.plan) or the person bought it once (Lifetime.py: only while payments are on).
+    With payments off nobody gets Pro by itself: the Free limits apply as they always did."""
+    if user is None:
+        return "free"
+    if user["plan"] == "pro":
+        return "pro"
+    from . import Lifetime
+    s = Lifetime.settings()
+    return "pro" if Lifetime.gate_on(s) and Lifetime.unlocked(user, s) else "free"
 
 
 def limits(user):
-    d = dict(PLANS[plan_of(user)])
-    d["plan"] = plan_of(user)
+    plan = plan_of(user)
+    d = dict(PLANS[plan])
+    d["plan"] = plan
     return d
