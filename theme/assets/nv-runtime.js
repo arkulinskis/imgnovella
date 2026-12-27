@@ -1480,8 +1480,8 @@ function NovellaRuntime() {
           var on = (tongue() || { code: '' }).code === g.code; return '<button type="button" data-tongue="' + esc(g.code) + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + esc(g.name) + '</button>'; }).join('') + '</div>' : '') +
         (RT.canSpeak() ? '<label>Read aloud</label>' + '<div class="nvp-seg">' + [[false, 'Off'], [true, 'On, a voice for each character']].map(function (o) {
           return '<button type="button" data-pref="voice" data-val="' + o[0] + '" class="' + (!!p.voice === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>' : '') +
-        '<label>Music <output>' + Math.round(p.music * 100) + '%</output></label><input type="range" min="0" max="1" step="0.05" data-vol="music" value="' + p.music + '">' +
-        '<label>Sound effects <output>' + Math.round(p.sfx * 100) + '%</output></label><input type="range" min="0" max="1" step="0.05" data-vol="sfx" value="' + p.sfx + '">' +
+        '<label>Music <output>' + Math.round(p.music * 100) + '%</output></label><input type="range" min="0" max="1" step="0.05" data-vol="music" aria-label="Music" value="' + p.music + '">' +
+        '<label>Sound effects <output>' + Math.round(p.sfx * 100) + '%</output></label><input type="range" min="0" max="1" step="0.05" data-vol="sfx" aria-label="Sound effects" value="' + p.sfx + '">' +
         (S.depth === true ? '<label>Scene depth</label>' + '<div class="nvp-seg">' + [[true, 'Moves gently'], [false, 'Still']].map(function (o) {
           return '<button type="button" data-pref="depth" data-val="' + o[0] + '" class="' + ((p.depth !== false) === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>' : '') +
         '<label>Skip</label>' + seg('skipAll', [[false, 'Only text I\'ve read'], [true, 'Everything']]) +

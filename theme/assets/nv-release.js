@@ -134,7 +134,7 @@
       if (r[0]) cover(r[0], 0, 0, w, h, .5);
       var shade = tall ? g.createLinearGradient(0, h, 0, h * .35) : g.createLinearGradient(0, 0, w * .85, 0); shade.addColorStop(0, 'rgba(16,10,28,.88)'); shade.addColorStop(.55, 'rgba(16,10,28,.5)'); shade.addColorStop(1, 'rgba(16,10,28,0)'); g.fillStyle = shade; g.fillRect(0, 0, w, h);
       if (r[1]) { var im = r[1], ch = tall ? h * .72 : h * 1.5, cw = ch * im.naturalWidth / im.naturalHeight; g.drawImage(im, tall ? w / 2 - cw / 2 : w - cw * .82, tall ? h * .08 : h * .06, cw, ch); if (tall) { g.fillStyle = shade; g.fillRect(0, h * .5, w, h * .5); } }
-      var pad = Math.round(Math.min(w, h) * .08), max = r[1] && wide ? w * .52 - pad : w - pad * 2, size = tall ? w * .17 : h * .27, lines, t = S.story.title;
+      var pad = Math.round(Math.min(w, h) * .08), max = r[1] && wide ? w * .52 - pad : w - pad * 2, size = tall ? w * .17 : h * (r[1] ? .27 : .2), lines, t = S.story.title;
       g.lineJoin = 'round'; g.textBaseline = 'alphabetic';
       for (;;) { g.font = '800 ' + Math.round(size) + 'px ' + fontOf(D); lines = wrap(g, t, max); if ((lines.length * size * 1.02 < h * (tall ? .42 : .8) && lines.every(function (l) { return g.measureText(l).width <= max; })) || size < 9) break; size *= .94; }
       var total = lines.length * size * 1.02, y = (tall ? h - pad - total : (h - total) / 2) + size * .84;
@@ -183,7 +183,7 @@
             return '<div class="rl-file' + (g ? ' open' : '') + '" data-file="' + esc(x.key) + '" data-name="' + esc(x.name) + '">' + (x.pic ? '<img alt="" loading="lazy" src="' + esc(NVT.img(x.key)) + '">' : '<span class="rl-snd">' + UI.icon('music') + '</span>') +
               '<div><b>' + esc(x.name) + '</b>' + (g ? '<small>' + esc(g) + '</small>' : '') + '</div><label><span class="ui-sr">Where ' + esc(x.name) + ' is from</span><select data-as="lic">' + LICS.map(function (l) { return '<option value="' + l[0] + '"' + (l[0] === (a.lic || '') ? ' selected' : '') + '>' + l[1] + '</option>'; }).join('') + '</select></label>' +
               (more ? '<label><span class="ui-sr">Made by</span><input type="text" maxlength="80" data-as="by" placeholder="' + (a.lic === 'ai' ? 'Which tool' : 'Made by') + '" value="' + esc(a.by || '') + '"></label><label><span class="ui-sr">Link</span><input type="url" maxlength="300" data-as="src" placeholder="Link (https://...)" value="' + esc(a.src || '') + '"></label>' : '') +
-              (a.lic === 'ccbync' ? '<p class="tx-w">This licence does not allow selling. Swap the file before you charge for the novel.</p>' : a.lic === 'ai' ? '<p class="tx-w">itch.io and Steam ask you to say so on the store page.</p>' : '') + '</div>';
+              (a.lic === 'ccbync' ? '<p class="tx-w">This licence does not allow selling. Swap the file before you charge for the novel.</p>' : a.lic === 'ai' ? '<p class="tx-w">itch.io asks you to tag it, and Steam asks about it in the content survey.</p>' : '') + '</div>';
           }).join('') + '</div>' : '<p class="rr-none">You use no files of your own yet. When you upload some, they show up here.</p>');
     }
     /* ---------------- episodes */

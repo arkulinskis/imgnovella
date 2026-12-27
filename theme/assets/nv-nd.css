@@ -304,12 +304,12 @@ button.tx-who:hover { text-decoration: underline; }
 .md { margin-top: 40px; } .md h3 { font-size: 1.25rem; margin: 0 0 6px; } .md > p { max-width: 70ch; }
 .md-scroll { overflow-x: auto; margin: 0 0 14px; }
 .md table { border-collapse: collapse; } .md td, .md th { padding: 6px 8px; text-align: center; vertical-align: middle; } .md tbody th { text-align: left; white-space: nowrap; position: sticky; left: 0; background: var(--c-bg); }
-.md thead th { white-space: nowrap; } .md thead input { width: 104px; }
+.md thead th { white-space: nowrap; }
 .md button.md-no, .md button.md-yes { width: 64px; height: 64px; padding: 0; border-radius: 12px; cursor: pointer; overflow: hidden; background: var(--c-surface-2); border: 0; color: var(--c-ink); }
 .md button.md-no { border: 2px dashed var(--c-warn); background: none; color: var(--c-warn); }
 .md-yes img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
 .md th { white-space: nowrap; }
-.md th input { width: 116px; display: inline-block; }
+.ui .md thead th input[type=text] { width: 116px; display: inline-block; }
 .md table { width: auto; }
 @media (min-width: 900px) { .tx-head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } .tx-head .tx-acts { justify-content: flex-end; } .rl-kit { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
 @media (max-width: 760px) {

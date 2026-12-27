@@ -49,6 +49,10 @@ Built on [Anvil](https://anvil.works).
     is, the shortest way to it, **Walk this route** (the playtest picks the choices by itself), and "Worth a look": where readers get
     stuck, choices never shown, endings nobody can reach. The story also stands in 3D, with thicker paths where more readers went.
     Below: **Where readers stop** (from 5 readers), **How readers chose**, and the scenes not playtested yet.
+  - **Text** (nv-text.js, nv-lines.js): proofread every line as one document (Word / txt / print and back), and translations with a fit test.
+  - **Release** (nv-release.js, Episodes.py): credits per file, episodes with followers (no e-mail is sent), shop kit with a trailer made in the browser.
+  - **Moods** in Cast; **holes** on the Map. Saves carry a fingerprint (`rev`), so two windows never overwrite each other.
+  - **Jams** (`#jam`, Jams.py, JamStarters.py): private 48-hour rounds on the server's clock.
   - **Notes:** a private **beta link** (`#beta/<token>`). Testers read the draft with no account and pin notes to a line;
     each note opens that line in Write. The link can be renewed or closed.
   - **Map in 3D:** "Turn in 3D" on the Map tab shows the same map as an object to turn.
@@ -128,7 +132,7 @@ python tools/assets.py                           # refresh the ?v= hashes after 
 ```
 client_code/    startup.py, router.py (addresses), state.py, auth.py, nv.py (the JavaScript engines seen from Python), legal.py
   Layouts/Shell             header, account menu, footer (Submit feedback, Privacy & Terms, arkvital.com, addanapp.com), tab bar
-  Pages/                    Landing, Discover, Play, Studio, Edit, Guide, Pro, Profile, Auth, Admin, Beta
+  Pages/                    Landing, Discover, Play, Studio, Edit, Guide, Pro, Profile, Auth, Admin, Beta, Jam
   Components/               Player (the novel player), Screen (the editor engine), Cover (a novel cover)
   Items/ Dialogs/           RepeatingPanel rows and cards; New novel, Report
 theme/assets/   nv-runtime.js   the player (NovellaRuntime): self-contained, also embedded in exported games

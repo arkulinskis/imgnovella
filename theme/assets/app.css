@@ -23,7 +23,7 @@
   --c-sun: #F5B820;         /* stars */
   --c-outline: rgba(40, 46, 110, .16);  /* the 1 px glass edge */
   --c-tint: rgba(40, 46, 110, .12);
-  --c-good: #0E7C6F; --c-good-soft: #DAF4EF;
+  --c-good: #0B6E62; --c-good-soft: #DAF4EF;
   --c-warn: #8A5300; --c-warn-soft: #FFF0D2;
   --c-bad: #C42A4E;  --c-bad-soft: #FFE3EA;
   --c-glass: rgba(255, 255, 255, .72);      /* frosted panels */
