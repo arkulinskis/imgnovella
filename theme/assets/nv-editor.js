@@ -234,7 +234,7 @@
         m.el.innerHTML = '<button class="ui-btn ghost icon ui-modal-x" data-close aria-label="Close">' + UI.icon('x') + '</button>' +
           '<div style="text-align:center"><div style="font-size:3rem;line-height:1">🌸</div><h2 style="padding:0">It\'s live!</h2><p class="muted">' +
           (vis === 'public' ? 'Your novel is in Discover. Share the link too:' : 'Anyone with this link can play it:') + '</p></div>' +
-          '<div class="share-box"><input type="text" readonly value="' + esc(link) + '"><button class="ui-btn primary" data-copy>' + UI.icon('copy') + 'Copy</button></div>' +
+          '<div class="share-box"><input type="text" readonly aria-label="The link to your novel" value="' + esc(link) + '"><button class="ui-btn primary" data-copy>' + UI.icon('copy') + 'Copy</button></div>' +
           '<div class="ui-row end" style="margin-top:16px"><a class="ui-btn" href="#play/' + esc(st.slug) + '" data-close>' + UI.icon('play') + 'Play it</a><button class="ui-btn ghost" data-close>Done</button></div>';
         m.el.querySelector('[data-copy]').onclick = function () { ED.copy(link); };
       }, function (err) { if (!(err.result && err.result.conflict)) throw err; m.close(); ctx.onConflict(); });
@@ -397,8 +397,8 @@
       return opt('', 'Choose…', sel || '') + (D.vars || []).filter(function (v) { return !type || v.type === type; }).map(function (v) { return opt(v.name, v.name, sel); }).join('');
     }
     function valInput(path, def, val) {
-      if (def && def.type === 'flag') return '<select data-bind="' + path + '" data-type="bools">' + opt('true', 'true', String(!!val)) + opt('false', 'false', String(!!val)) + '</select>';
-      return '<input type="' + (def && def.type === 'number' ? 'number' : 'text') + '" class="num" data-bind="' + path + '" data-type="' + (def && def.type === 'number' ? 'num' : 'str') + '" value="' + esc(val == null ? '' : val) + '">';
+      if (def && def.type === 'flag') return '<select data-bind="' + path + '" data-type="bools" aria-label="Value">' + opt('true', 'true', String(!!val)) + opt('false', 'false', String(!!val)) + '</select>';
+      return '<input type="' + (def && def.type === 'number' ? 'number' : 'text') + '" class="num" data-bind="' + path + '" aria-label="Value" data-type="' + (def && def.type === 'number' ? 'num' : 'str') + '" value="' + esc(val == null ? '' : val) + '">';
     }
     function soundOptions(sel, sfx) {
       var built = sfx ? Object.keys(NV.SFX).map(function (k) { return opt(k, NV.SFX[k], sel); }) : Object.keys(NV.TRACKS).map(function (k) { return opt(k, NV.TRACKS[k].name, sel); });
@@ -750,7 +750,7 @@
           '<select data-bind="' + p + 'fx" aria-label="Transition">' + [['dissolve', 'Dissolve in'], ['slide', 'Slide in'], ['pop', 'Pop in'], ['none', 'Instant']].map(function (o) { return opt(o[0], o[1], x.fx); }).join('') + '</select></div>';
       } else if (x.t === 'hide') {
         b = '<div class="st-row"><select data-bind="' + p + 'char" aria-label="Character">' + opt('', 'Choose…', x.char || '') + charOptions(x.char) + '</select>' +
-          '<select data-bind="' + p + 'fx">' + [['dissolve', 'Dissolve out'], ['slide', 'Slide out'], ['none', 'Instant']].map(function (o) { return opt(o[0], o[1], x.fx); }).join('') + '</select></div>';
+          '<select data-bind="' + p + 'fx" aria-label="Transition">' + [['dissolve', 'Dissolve out'], ['slide', 'Slide out'], ['none', 'Instant']].map(function (o) { return opt(o[0], o[1], x.fx); }).join('') + '</select></div>';
       } else if (x.t === 'set') {
         var d = varDef(x.var);
         b = '<div class="st-row"><select data-bind="' + p + 'var" data-rr aria-label="Variable">' + varOptions(x.var) + '</select>' +
@@ -765,14 +765,14 @@
           '<button class="ui-btn sm" data-a="try-music" data-path="' + p + 'track">' + UI.icon('play') + 'Listen</button></div>' +
           ((S.sounds || []).length ? '' : '<p class="ui-hint" style="margin:0">Upload your own music in the Pictures and sounds tab.</p>');
       } else if (x.t === 'sfx') {
-        b = '<div class="st-row"><select data-bind="' + p + 'name">' + soundOptions(x.name, true) + '</select>' +
+        b = '<div class="st-row"><select data-bind="' + p + 'name" aria-label="Sound">' + soundOptions(x.name, true) + '</select>' +
           '<button class="ui-btn sm" data-a="try-sfx" data-path="' + p + 'name">' + UI.icon('play') + 'Listen</button></div>';
       } else if (x.t === 'fx') {
-        b = '<div class="st-row"><select data-bind="' + p + 'name">' + [['shake', 'Screen shake'], ['flash', 'White flash'], ['fade', 'Fade to black and back']].map(function (o) { return opt(o[0], o[1], x.name); }).join('') + '</select></div>';
+        b = '<div class="st-row"><select data-bind="' + p + 'name" aria-label="Effect">' + [['shake', 'Screen shake'], ['flash', 'White flash'], ['fade', 'Fade to black and back']].map(function (o) { return opt(o[0], o[1], x.name); }).join('') + '</select></div>';
       } else if (x.t === 'wait') {
         b = '<div class="st-row"><input type="number" class="num" min="0.2" max="60" step="0.1" data-bind="' + p + 'secs" data-type="num" value="' + esc(x.secs) + '"><span class="muted small">seconds (a click skips it)</span></div>';
       } else if (x.t === 'input') {
-        b = '<div class="st-row"><input type="text" data-bind="' + p + 'prompt" placeholder="Question" value="' + esc(x.prompt || '') + '"></div><div class="st-row"><span class="small muted">Save the answer in</span><select data-bind="' + p + 'var">' + varOptions(x.var, 'text') + '</select>' +
+        b = '<div class="st-row"><input type="text" data-bind="' + p + 'prompt" aria-label="Question" placeholder="Question" value="' + esc(x.prompt || '') + '"></div><div class="st-row"><span class="small muted">Save the answer in</span><select data-bind="' + p + 'var" aria-label="Save the answer in">' + varOptions(x.var, 'text') + '</select>' +
           '<input type="text" data-bind="' + p + 'dflt" placeholder="Default answer" value="' + esc(x.dflt || '') + '"></div>';
       } else if (x.t === 'card') {
         b = '<div class="st-row"><input type="text" data-bind="' + p + 'title" placeholder="Chapter title" value="' + esc(x.title || '') + '"><input type="text" data-bind="' + p + 'sub" placeholder="Subtitle (optional)" value="' + esc(x.sub || '') + '"></div>';
@@ -789,8 +789,8 @@
           }).join('') + NVT.GAME_PALETTES.map(function (pl, k) {
             return '<button type="button" class="gpal" data-a="game-pal" data-i="' + i + '" data-p="' + k + '" title="' + pl[0] + '" aria-label="' + pl[0] + ' colours"><i style="background:' + pl[1] + '"></i><i style="background:' + pl[2] + '"></i><i style="background:' + pl[3] + '"></i></button>';
           }).join('') + '</div>' +
-          '<div class="st-row"><span class="small muted">If they win</span><select data-bind="' + p + 'win" data-newscene data-label="' + esc((x.title || gm[0]) + ': won') + '">' + sceneOptions(x.win, true, 'Carry on in this scene') + '</select></div>' +
-          '<div class="st-row"><span class="small muted">If they lose</span><select data-bind="' + p + 'lose" data-newscene data-label="' + esc((x.title || gm[0]) + ': lost') + '">' + sceneOptions(x.lose, true, 'Carry on in this scene') + '</select></div>' +
+          '<div class="st-row"><span class="small muted">If they win</span><select data-bind="' + p + 'win" data-newscene aria-label="If they win" data-label="' + esc((x.title || gm[0]) + ': won') + '">' + sceneOptions(x.win, true, 'Carry on in this scene') + '</select></div>' +
+          '<div class="st-row"><span class="small muted">If they lose</span><select data-bind="' + p + 'lose" data-newscene aria-label="If they lose" data-label="' + esc((x.title || gm[0]) + ': lost') + '">' + sceneOptions(x.lose, true, 'Carry on in this scene') + '</select></div>' +
           '<div class="st-row"><span class="small muted">Remember it in</span><select data-bind="' + p + 'var" aria-label="Result variable">' + opt('', flags.length ? 'Nothing' : 'Nothing (add a yes / no variable first)', x.var || '') +
           flags.map(function (v) { return opt(v.name, v.name + ' (true if they win)', x.var); }).join('') + '</select></div>' +
           '<div class="st-row"><label class="ui-check"><input type="checkbox" data-bind="' + p + 'retry" data-type="bool"' + (x.retry ? ' checked' : '') + '> Offer "Try again" after a loss</label>' +
@@ -813,17 +813,17 @@
         '<input type="text" data-bind="' + p + 'text" maxlength="300" placeholder="What the reader can choose" value="' + esc(c.text || '') + '">' +
         '<span class="ui-row" style="gap:2px"><button class="ui-btn ghost icon sm" data-a="cho-up" data-i="' + ci + '" aria-label="Move up">' + UI.icon('up') + '</button>' +
         '<button class="ui-btn ghost icon sm" data-a="cho-del" data-i="' + ci + '" aria-label="Delete choice">' + UI.icon('trash') + '</button></span></div>' +
-        '<div class="cho-to">' + UI.icon('arrow') + 'Leads to <select data-bind="' + p + 'to" data-newscene data-label="' + esc(c.text || '') + '">' + sceneOptions(c.to, true, 'Choose a scene…') + '</select>' +
+        '<div class="cho-to">' + UI.icon('arrow') + 'Leads to <select data-bind="' + p + 'to" data-newscene aria-label="Leads to" data-label="' + esc(c.text || '') + '">' + sceneOptions(c.to, true, 'Choose a scene…') + '</select>' +
         (c.to && scene(c.to) ? '<button class="ui-btn ghost sm" data-a="select-w" data-id="' + esc(c.to) + '">Open ' + UI.icon('arrow') + '</button>' : '') + '</div>' +
         '<details data-cid="' + esc(c.id) + '"' + (open ? ' open' : '') + '><summary>Conditions &amp; effects' + (c.if ? ' · if ' + esc(c.if) : '') + ((c.set || []).length ? ' · ' + UI.plural(c.set.length, 'effect') : '') + (c.once ? ' · once' : '') + '</summary><div class="cho-more">' +
         '<label class="ui-field"><span>Only show it if <em>(leave empty for always)</em></span><input type="text" data-bind="' + p + 'if" data-cond class="' + (cc.ok ? '' : 'cond-bad') + '" placeholder="e.g. courage >= 2 and not angry" value="' + esc(c.if || '') + '"></label>' +
         (cc.ok ? '' : '<div class="cond-msg">' + esc(cc.error) + '</div>') +
-        (c.if ? '<div class="st-row"><select data-bind="' + p + 'mode" data-rr>' + opt('hide', 'Otherwise hide it', c.mode) + opt('lock', 'Otherwise show it locked', c.mode) + '</select>' +
+        (c.if ? '<div class="st-row"><select data-bind="' + p + 'mode" data-rr aria-label="When it doesn\'t apply">' + opt('hide', 'Otherwise hide it', c.mode) + opt('lock', 'Otherwise show it locked', c.mode) + '</select>' +
           (c.mode === 'lock' ? '<input type="text" data-bind="' + p + 'hint" maxlength="120" placeholder="Hint, e.g. Needs more courage" value="' + esc(c.hint || '') + '">' : '') + '</div>' : '') +
         '<div><span class="small" style="font-weight:800">When picked</span>' + (c.set || []).map(function (f, fi) {
           var d = varDef(f.var), fp = p + 'set.' + fi + '.';
-          return '<div class="eff" style="margin-top:6px"><select data-bind="' + fp + 'var" data-rr>' + varOptions(f.var) + '</select>' +
-            '<select data-bind="' + fp + 'op">' + (d && d.type === 'number' ? [['+', 'add'], ['-', 'subtract'], ['=', 'set to']] : d && d.type === 'flag' ? [['=', 'set to'], ['toggle', 'flip']] : [['=', 'set to']]).map(function (o) { return opt(o[0], o[1], f.op); }).join('') + '</select>' +
+          return '<div class="eff" style="margin-top:6px"><select data-bind="' + fp + 'var" data-rr aria-label="Variable">' + varOptions(f.var) + '</select>' +
+            '<select data-bind="' + fp + 'op" aria-label="How">' + (d && d.type === 'number' ? [['+', 'add'], ['-', 'subtract'], ['=', 'set to']] : d && d.type === 'flag' ? [['=', 'set to'], ['toggle', 'flip']] : [['=', 'set to']]).map(function (o) { return opt(o[0], o[1], f.op); }).join('') + '</select>' +
             valInput(fp + 'val', d, f.val) + '<button class="ui-btn ghost icon sm" data-a="eff-del" data-i="' + ci + '" data-j="' + fi + '" aria-label="Remove">' + UI.icon('x') + '</button></div>';
         }).join('') + '<button class="ui-btn sm" style="margin-top:8px" data-a="eff-add" data-i="' + ci + '">' + UI.icon('plus') + 'Change a variable</button></div>' +
         '<label class="ui-check"><input type="checkbox" data-bind="' + p + 'once" data-type="bool"' + (c.once ? ' checked' : '') + '> Can be picked only once (good for "ask about…" menus that loop back here)</label>' +
@@ -848,7 +848,7 @@
         '<select data-a-sel="add" aria-label="Add something else">' + opt('', 'More…', '') + ED.ADD_ORDER.map(function (t) { return opt(t, ED.STEPS[t][0], ''); }).join('') + '</select>' +
         (selStep != null ? '<span class="small muted">adds after step ' + (selStep + 1) + '</span>' : '') + '</div>';
       if (e) {
-        html += '<div class="sc-sec"><h3>Ending</h3></div><div class="sc-ending k-' + e.kind + '"><div class="st-row"><select data-bind="' + p + 'ending.kind" data-rr>' +
+        html += '<div class="sc-sec"><h3>Ending</h3></div><div class="sc-ending k-' + e.kind + '"><div class="st-row"><select data-bind="' + p + 'ending.kind" data-rr aria-label="Kind of ending">' +
           Object.keys(NV.ENDING_KINDS).map(function (k) { return opt(k, NV.ENDING_KINDS[k], e.kind); }).join('') + '</select>' +
           '<input type="text" data-bind="' + p + 'ending.title" maxlength="80" placeholder="Ending title" value="' + esc(e.title || '') + '"></div>' +
           '<textarea data-bind="' + p + 'ending.text" maxlength="600" rows="2" placeholder="A last line on the ending card (optional)">' + esc(e.text || '') + '</textarea>' +
@@ -860,7 +860,7 @@
           '<div class="sc-tail"><div class="ui-card"><label class="ui-field"><span>' + ((s.choices || []).length ? 'If no choice can be shown, go to' : 'Then go to') + '</span>' +
           '<select data-bind="' + p + 'next" data-newscene>' + sceneOptions(s.next, true, (s.choices || []).length ? 'Nowhere (the story stops)' : 'Nowhere (The End)') + '</select></label></div>' +
           ((s.choices || []).length ? '<div class="ui-card"><span style="font-weight:800">' + UI.icon('clock') + ' Timed choice</span><div class="st-row"><input type="number" class="num" min="0" max="60" data-bind="' + p + 'timer" data-type="num" data-rr value="' + esc(s.timer || 0) + '"><span class="small muted">seconds (0 = no timer)</span>' +
-            (s.timer ? '<span class="small muted">then pick</span><select data-bind="' + p + 'timeout">' + opt('', 'the first one', s.timeout || '') + (s.choices || []).map(function (c, i) { return opt(c.id, (i + 1) + '. ' + (c.text || '…'), s.timeout); }).join('') + '</select>' : '') + '</div></div>' : '') + '</div>';
+            (s.timer ? '<span class="small muted">then pick</span><select data-bind="' + p + 'timeout" aria-label="Then pick">' + opt('', 'the first one', s.timeout || '') + (s.choices || []).map(function (c, i) { return opt(c.id, (i + 1) + '. ' + (c.text || '…'), s.timeout); }).join('') + '</select>' : '') + '</div></div>' : '') + '</div>';
       }
       html += '<details style="margin-top:16px"><summary class="small" style="font-weight:800;cursor:pointer">Writer\'s note for this scene</summary><textarea data-bind="' + p + 'note" rows="3" style="margin-top:8px" placeholder="Ideas, reminders, to-dos. Readers never see this.">' + esc(s.note || '') + '</textarea></details>';
       main.innerHTML = html;
@@ -985,10 +985,10 @@
         ((D.vars || []).length ? '<table class="vars"><thead><tr><th>Name</th><th>Kind</th><th>Starts as</th><th>Note</th><th>Used</th><th></th></tr></thead><tbody>' + D.vars.map(function (v, vi) {
           var p = 'vars.' + vi + '.';
           return '<tr><td><input type="text" data-varname="' + vi + '" value="' + esc(v.name) + '" maxlength="32" aria-label="Name" style="font-family:ui-monospace,Consolas,monospace"></td>' +
-            '<td><select data-vartype="' + vi + '">' + [['number', 'Number'], ['flag', 'Yes / no'], ['text', 'Text']].map(function (o) { return opt(o[0], o[1], v.type); }).join('') + '</select></td>' +
-            '<td>' + (v.type === 'flag' ? '<select data-bind="' + p + 'init" data-type="bools">' + opt('false', 'no (false)', String(!!v.init)) + opt('true', 'yes (true)', String(!!v.init)) + '</select>'
-              : '<input type="' + (v.type === 'number' ? 'number' : 'text') + '" data-bind="' + p + 'init" data-type="' + (v.type === 'number' ? 'num' : 'str') + '" value="' + esc(v.init) + '">') + '</td>' +
-            '<td class="note"><input type="text" data-bind="' + p + 'note" maxlength="200" placeholder="What it tracks" value="' + esc(v.note || '') + '"></td>' +
+            '<td><select data-vartype="' + vi + '" aria-label="Kind">' + [['number', 'Number'], ['flag', 'Yes / no'], ['text', 'Text']].map(function (o) { return opt(o[0], o[1], v.type); }).join('') + '</select></td>' +
+            '<td>' + (v.type === 'flag' ? '<select data-bind="' + p + 'init" data-type="bools" aria-label="Starts as">' + opt('false', 'no (false)', String(!!v.init)) + opt('true', 'yes (true)', String(!!v.init)) + '</select>'
+              : '<input type="' + (v.type === 'number' ? 'number' : 'text') + '" data-bind="' + p + 'init" aria-label="Starts as" data-type="' + (v.type === 'number' ? 'num' : 'str') + '" value="' + esc(v.init) + '">') + '</td>' +
+            '<td class="note"><input type="text" data-bind="' + p + 'note" maxlength="200" aria-label="What it tracks" placeholder="What it tracks" value="' + esc(v.note || '') + '"></td>' +
             '<td class="small muted">' + NVT.varUses(D, v.name) + '×</td><td><button class="ui-btn ghost icon" data-a="var-del" data-i="' + vi + '" aria-label="Delete">' + UI.icon('trash') + '</button></td></tr>';
         }).join('') + '</tbody></table>' : '<div class="ui-empty">' + UI.icon('sliders') + '<h3>No variables yet</h3><p>Try <code>trust</code> (a number) or <code>has_key</code> (yes / no).</p></div>') + '</div>' +
         '<div class="ui-card cheat"><h3>Cheat sheet</h3><ul style="padding-left:18px;margin:0">' +
@@ -1041,7 +1041,7 @@
         '<div class="ui-card ui-stack"><h3>Publishing</h3>' +
         (st.status === 'draft' ? '<p class="muted">Not published yet. Only you can play it (Playtest).</p>'
           : '<p>' + (st.status === 'public' ? 'Public: listed in Discover.' : 'Unlisted: anyone with the link can play.') + (st.changes ? ' <span class="ui-badge warn">You have unpublished edits</span>' : '') + '</p>' +
-          '<div class="share-box"><input type="text" readonly value="' + esc(location.origin + location.pathname + '#play/' + st.slug) + '"><button class="ui-btn" data-a="copy-link">' + UI.icon('copy') + 'Copy</button></div>') +
+          '<div class="share-box"><input type="text" readonly aria-label="The link to your novel" value="' + esc(location.origin + location.pathname + '#play/' + st.slug) + '"><button class="ui-btn" data-a="copy-link">' + UI.icon('copy') + 'Copy</button></div>') +
         '<label class="ui-check"><input type="checkbox" data-bind="settings.choice_stats" data-type="bool"' + (set.choice_stats !== false ? ' checked' : '') + '> After each choice, show readers how others chose ("38% of readers chose this", once 5 readers have chosen there)</label>' +
         '<label class="ui-check"><input type="checkbox" data-bind="settings.embed" data-type="bool" data-rr' + (set.embed ? ' checked' : '') + '> Let other websites show this novel (your blog, your portfolio, a jam page). It plays inside their page, with a link back to you.</label>' +
         (set.embed ? (st.status === 'draft' ? '<p class="ui-hint">You get the code to paste here once the novel is published.</p>' :

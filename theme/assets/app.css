@@ -946,7 +946,7 @@ html.ui-dark .lp-hero h1 em { color: #ff8fb3; }
 .anvil-modal-content .ui { font: 16px/1.55 var(--font-body); }
 .anvil-role-seg > button { font: 800 .85rem/1 var(--font-body); border: 0; background: none; color: var(--c-muted); padding: 8px 13px; border-radius: 999px; cursor: pointer; margin: 0; box-shadow: none; }
 .anvil-role-seg.anvil-role-on > button { background: var(--c-accent); color: #0B1026; }
-.anvil-role-pf-avatar { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--c-brand-soft); color: var(--c-brand);
+.anvil-role-pf-avatar { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--c-brand-soft); color: var(--c-brand-text);
   font: 700 1.3rem/1 var(--font-body); }
 .anvil-role-pf-title { font: 600 1.8rem/1.08 var(--font-display); color: var(--c-ink); }
 .pf-pw { margin-top: 22px; }
