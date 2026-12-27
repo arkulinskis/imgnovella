@@ -117,10 +117,13 @@ def jam_create(name, theme="", starts=None):
 def jam_delete(code):
     me = C.require_user()
     j = _jam(code)
-    if j is not None and (j["owner"] == me or C.is_admin(me)):
-        for x in app_tables.jam_entries.search(jam=j):
-            x.delete()
-        j.delete()
+    if j is None:
+        return C.ok()   # already gone
+    if j["owner"] != me and not C.is_admin(me):
+        return C.fail("Only the person who set up this jam can delete it.")
+    for x in app_tables.jam_entries.search(jam=j):
+        x.delete()
+    j.delete()
     return C.ok()
 
 
@@ -148,6 +151,8 @@ def jam_join(code, starter, title, genre):
     if old is not None:
         if old["story"] is not None:
             return C.fail("You already have an entry in this jam.")
+        if (C.now() - old["joined"]).total_seconds() < 60:
+            return C.fail("Your entry is being set up. Reload the page in a moment.")   # a second tap or window
         entry = old
     else:
         entry = next(x for x in app_tables.jam_entries.search(jam=j, user=me))

@@ -29,7 +29,7 @@ class Beta(BetaTemplate):
         state.set_control_attr(self.note_box, "maxlength", "1000")
         state.set_control_attr(self.name_box, "maxlength", "40")
         self.name_box.text = state.store_get("beta-name") or ""
-        r = state.call_quiet("beta_play", self.token) or {"error": "Something went wrong. Please try again."}
+        r: dict = state.call_quiet("beta_play", self.token) or {"error": "Something went wrong. Please try again."}
         if not r.get("ok"):
             self.error_text.text = str(r.get("error"))
             self.error_box.visible = True
@@ -42,7 +42,7 @@ class Beta(BetaTemplate):
         self.ask.text = r["ask"]
         self.ask_box.visible = bool(r["ask"])
         self.main.visible = True
-        data = r["data"]
+        data: dict = r["data"]
         shape = (data.get("settings") or {}).get("orientation") or "portrait"
         for k in ("landscape", "tablet", "wide", "auto"):
             self.stage.classes[k] = shape == k
