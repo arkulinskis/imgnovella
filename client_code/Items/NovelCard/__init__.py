@@ -14,7 +14,7 @@ class NovelCard(NovelCardTemplate):
         state.set_attr(self.link, "href", router.href("play", c["slug"]))
         self.cover.story = c
         self.title.text = c["title"]
-        self.by.text = "by " + c["author"] + (" · " + c["genre"] if c.get("genre") else "")
+        self.by.text = ("Example by " if c.get("demo") else "by ") + c["author"] + (" · " + c["genre"] if c.get("genre") else "")
         self.plays.text = "{:,}".format(c.get("plays") or 0)
         self.likes.text = "{:,}".format(c.get("likes") or 0)
         self.endings.text = "%d endings" % (s.get("endings") or 0)

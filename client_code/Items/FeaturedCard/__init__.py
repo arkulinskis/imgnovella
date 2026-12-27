@@ -15,6 +15,6 @@ class FeaturedCard(FeaturedCardTemplate):
         self.genre.text = c.get("genre") or "Story"
         self.title.text = c["title"]
         self.blurb.text = c.get("blurb") or ""
-        self.by.text = "by " + c["author"]
+        self.by.text = ("Example by " if c.get("demo") else "by ") + c["author"]
         self.plays.text = "{:,}".format(c.get("plays") or 0)
         self.endings.text = "%d endings" % ((c.get("stats") or {}).get("endings") or 0)

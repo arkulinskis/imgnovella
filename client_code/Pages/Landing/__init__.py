@@ -13,7 +13,7 @@ YT_HOWTO = "kdLwL79DowY"
 class Landing(LandingTemplate):
     """#landing (also "About" for members): the hero IS a visual novel scene (the starter art, Mira, drifting petals,
     the pitch as her dialogue box, the buttons as choices), a real novel as a 3D object to turn (NVS.example, theme/assets/
-    nv-story3d.js + nv-example.json), how it works, test readers, tools, a live shelf, the price, questions, videos. Static copy lives in the
+    nv-story3d.js + nv-example.json), a proof to correct (NVL.demo, nv-lines.js), how it works, test readers, tools, a live shelf, the price, questions, videos. Static copy lives in the
     template; the shelf comes from library()."""
 
     def __init__(self, args=(), **properties):
@@ -39,6 +39,7 @@ class Landing(LandingTemplate):
     @handle("", "show")
     def form_show(self, **event_args):
         window.NVS.example(self.dom_nodes["story3d"], self.dom_nodes["story_panel"])
+        window.NVL.demo(self.dom_nodes["proof"])
 
     def _play(self, event):
         """Swap the video's cover for YouTube's player (privacy-enhanced); nothing loads from YouTube before this click."""

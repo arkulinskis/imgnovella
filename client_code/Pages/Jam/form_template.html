@@ -1,0 +1,63 @@
+<anvil-form layout="ImgNovella.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap jm">
+      <div class="ui-empty" anvil:name="error_box">
+        <i class="ic ic-clock"></i>
+        <h1 class="bt-h">We couldn&#39;t find this jam</h1>
+        <anvil-component type="Label" name="error_text"></anvil-component>
+        <a class="ui-btn primary" href="#jam">Start one of your own</a>
+      </div>
+      <div class="jm-all" anvil:name="all_box">
+        <div>
+          <h1>Write a small novel in 48 hours</h1>
+          <p class="jm-lead">Alone or with friends: one clock, starter scenes with art and music in place, and one tap to publish at the end. Short and finished beats long and forgotten.</p>
+          <div class="jm-mine" anvil:name="mine_box"><h2>Your jams</h2><ul anvil:dom-node="mine"></ul></div>
+        </div>
+        <div>
+          <div class="jm-form" anvil:name="create_box">
+            <label class="ui-field"><span>Name of the jam</span><anvil-component type="TextBox" name="name_box" prop:placeholder="Rainy weekend jam"></anvil-component></label>
+            <label class="ui-field"><span>Theme <em>(optional, hidden from the others until it starts)</em></span><anvil-component type="TextBox" name="theme_box" prop:placeholder="A door that should be closed"></anvil-component></label>
+            <div class="ui-field" role="group" aria-label="When it starts"><span>When it starts</span>
+              <div class="jm-when"><anvil-component type="RadioButton" name="now_radio" prop:group_name="jm_when" prop:value="now" prop:selected="true" prop:text="Right now" prop:role='["tpl-opt"]'></anvil-component>
+              <anvil-component type="RadioButton" name="later_radio" prop:group_name="jm_when" prop:value="later" prop:text="Later" prop:role='["tpl-opt"]'></anvil-component></div></div>
+            <label class="ui-field" anvil:name="when_box" anvil:prop:visible="False"><span>Day and time <em>(your local time)</em></span><input type="datetime-local" anvil:dom-node="starts"></label>
+            <anvil-component type="Button" name="create_button" prop:text="Start the jam" prop:role='["btn", "btn-primary", "btn-lg"]'></anvil-component>
+          </div>
+          <div class="jm-form" anvil:name="guest_note"><p>You need a free account to start a jam or to write in one.</p><a class="ui-btn primary lg" href="#auth/signup">Make a free account</a></div>
+        </div>
+      </div>
+      <div class="jm-one" anvil:name="jam_box">
+        <header class="jm-top">
+          <div>
+            <anvil-component type="Label" name="jam_name" prop:role='["page-title"]'></anvil-component>
+            <anvil-component type="Label" name="theme_line" prop:role='["jm-theme"]'></anvil-component>
+            <anvil-component type="Label" name="jam_by" prop:role='["fine-print"]'></anvil-component>
+          </div>
+          <div class="jm-clock"><div class="jm-digits" role="timer" anvil:dom-node="clock"></div><anvil-component type="Label" name="clock_word" prop:role='["jm-word"]'></anvil-component><anvil-component type="Label" name="when_line" prop:role='["fine-print"]'></anvil-component></div>
+        </header>
+        <section class="jm-entry" anvil:name="entry_box">
+          <h2>Your entry</h2>
+          <anvil-component type="Label" name="entry_line"></anvil-component>
+          <div class="ui-row"><a class="ui-btn" href="#studio" anvil:name="edit_link"><i class="ic ic-edit"></i>Go on writing</a>
+          <anvil-component type="Button" name="publish_button" prop:text="Publish my entry" prop:role='["btn", "btn-primary", "ic-globe"]'></anvil-component></div>
+        </section>
+        <section class="jm-join" anvil:name="join_box">
+          <h2>Pick a beginning and write</h2>
+          <fieldset class="jm-starters"><legend class="ui-sr">Starter scenes</legend><div anvil:dom-node="starters"></div></fieldset>
+          <div class="jm-go"><label class="ui-field"><span>Working title</span><anvil-component type="TextBox" name="title_box"></anvil-component></label>
+          <label class="ui-field"><span>Genre</span><anvil-component type="DropDown" name="genre_box"></anvil-component></label>
+          <anvil-component type="Button" name="join_button" prop:text="Join and start writing" prop:role='["btn", "btn-primary"]'></anvil-component></div>
+        </section>
+        <div class="jm-join" anvil:name="guest_join"><anvil-component type="Button" name="signin_button" prop:text="Sign in to write along" prop:role='["btn", "btn-primary"]'></anvil-component></div>
+        <p class="jm-wait" anvil:name="wait_line">When the clock reaches zero, you can pick starter scenes here and begin.</p>
+        <section anvil:name="entries_box">
+          <h2>What came out</h2>
+          <anvil-component type="Label" name="people_line" prop:role='["fine-print"]'></anvil-component>
+          <ul class="jm-entries" anvil:dom-node="entries"></ul>
+        </section>
+        <div class="ui-row jm-foot"><anvil-component type="Button" name="copy_button" prop:text="Copy the link for friends" prop:role='["btn", "ic-copy"]'></anvil-component>
+          <anvil-component type="Button" name="delete_button" prop:text="Delete this jam" prop:role='["btn", "btn-ghost", "btn-sm", "ic-trash"]'></anvil-component></div>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

@@ -961,7 +961,7 @@ name: ImgNovella
 native_deps:
   head_html: |
     <link rel="stylesheet" href="_/theme/nd.css?v=5bbedab50d">
-    <script defer src="_/theme/nd-stage.js?v=001b9dac4b"></script>
+    <script defer src="_/theme/nd-stage.js?v=e8e42a9000"></script>
     <script defer src="_/theme/nv-story3d.js?v=f2c62026b1"></script>
     <script src="_/theme/legal-kit.js?v=ce2cfef4a2"></script>
     <!-- seo:start (APP_MAKER/seo: edit seo/apps/imgnovella.json and run seo.py, not here) -->
@@ -1021,15 +1021,15 @@ native_deps:
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="qz375dr" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=74240e1287">
     <link rel="stylesheet" href="_/theme/app.css?v=de6ab61bc6">
-    <link rel="stylesheet" href="_/theme/nv-nd.css?v=dcdb0b5b8f">
+    <link rel="stylesheet" href="_/theme/nv-nd.css?v=9fffa0e16b">
     <script src="_/theme/app-kit.js?v=7f0b8a1181"></script>
-    <script src="_/theme/nv-kit.js?v=bdc572dff4"></script>
-    <script src="_/theme/nv-runtime.js?v=ec335efa23"></script>
+    <script src="_/theme/nv-kit.js?v=3191fc424e"></script>
+    <script src="_/theme/nv-runtime.js?v=8128a82231"></script>
     <script src="_/theme/nv-tools.js?v=f95b65afb3"></script>
     <script src="_/theme/nv-readers.js?v=e46cee980e"></script>
     <script src="_/theme/nv-editor.js?v=e86f9ddc93"></script>
     <script src="_/theme/nv-routes.js?v=f22e274c5f"></script>
-    <script src="_/theme/nv-lines.js?v=ad08221b0e"></script>
+    <script src="_/theme/nv-lines.js?v=f5144b9fa4"></script>
     <script src="_/theme/nv-text.js?v=5249685369"></script>
     <script src="_/theme/nv-release.js?v=b144f0737a"></script>
 package_name: ImgNovella

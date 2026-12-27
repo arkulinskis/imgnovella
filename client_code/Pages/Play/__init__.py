@@ -47,9 +47,14 @@ class Play(PlayTemplate):
         shape = (r["data"].get("settings") or {}).get("orientation") or "portrait"
         for k in ("landscape", "tablet", "wide", "auto"):
             self.stage.classes[k] = shape == k
+        self.F = _loose({})
+        self.follow_box.visible = False
+        if c.get("episodes") and not r.get("draft"):
+            self._follow_state()
         self._draw()
         self.player.play(r["data"], ("draft-" if r.get("draft") else "") + self.slug, c["title"], c["author"],
-                         self._started, self._ended, self._chose, self._choice_pcts(), self._entered)
+                         self._started, self._ended, self._chose, self._choice_pcts(), self._entered, on_follow=self._follow if self.F.get("can") else None,
+                         following=self._following)
         self._more()
 
     def leave(self):
@@ -73,7 +78,10 @@ class Play(PlayTemplate):
         self.rating.text = c.get("rating") or "Everyone"
         self.featured.visible = bool(c.get("featured"))
         self.title.text = c["title"]
-        self.by.text = "by " + c["author"]
+        self.example.visible = bool(c.get("demo"))
+        self.by.text = ("An example from ImgNovella, by " if c.get("demo") else "by ") + c["author"]
+        self.langs.text = "Also in " + ", ".join(c.get("langs") or [])
+        self.langs.visible = bool(c.get("langs"))
         self.bio.text = c.get("author_bio") or ""
         self.bio.visible = bool(c.get("author_bio"))
         self.blurb.text = c.get("blurb") or ""
@@ -89,6 +97,47 @@ class Play(PlayTemplate):
         self.endings.text = str(s.get("endings") or 0)
         self.minutes.text = "~%d" % (s.get("minutes") or 1)
         self._draw_endings()
+
+    # ---- episodes: following, without an account too (a random id in this browser)
+    def _follow_state(self):
+        try:
+            self.F = _loose(anvil.server.call_s("follow_state", self.slug, nv.reader_id() or None) or {})
+            if self.F.get("on"):
+                anvil.server.call_s("episode_seen", self.slug, nv.reader_id() or None)
+        except Exception as e:
+            print("follow_state: %r" % e)
+        self.follow_box.visible = bool(self.F.get("can"))
+        self._follow_draw()
+
+    def _follow_draw(self):
+        on, out = bool(self.F.get("on")), int(self.F.get("out") or 1)
+        self.follow_line.text = "%s out. %s" % ("Episode 1 is" if out == 1 else "Episodes 1 to %d are" % out,
+                                               "You will see it in ImgNovella when the next one comes." if on else "More to come: follow, and ImgNovella tells you when.")
+        self.follow_button.text = "Following" if on else "Follow"
+        state.set_control_attr(self.follow_button, "aria-pressed", "true" if on else "false")
+        self.mail_box.visible = on and bool(state.me())
+        self.mail_box.checked = bool(self.F.get("email"))
+
+    def _following(self, *args):
+        return bool(self.F.get("on"))
+
+    def _follow(self, *args):
+        r = state.call("follow_story", self.slug, nv.reader_id(make=not state.me()) or None, not self.F.get("on"))
+        if r:
+            self.F["on"], self.F["email"] = r["on"], False
+            self._follow_draw()
+        return bool(self.F.get("on"))
+
+    @handle("follow_button", "click")
+    def follow_button_click(self, **event_args):
+        self._follow()
+
+    @handle("mail_box", "change")
+    def mail_box_change(self, **event_args):
+        r = state.call("follow_email", self.slug, bool(self.mail_box.checked))
+        if r:
+            self.F["email"] = r["email"]
+            state.toast("Noted. ImgNovella sends these e-mails once they are switched on." if r["email"] else "No e-mails, noted.")
 
     def _like_button(self):
         R = self.R

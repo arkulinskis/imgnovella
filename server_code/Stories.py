@@ -453,6 +453,8 @@ def card(r, me=None):
     """What the library and studio show about a novel (no emails, no story data)."""
     data = r["published"] or r["data"] or {}
     st = r["stats"] or {}
+    if r["published"] and (r["published"].get("settings") or {}).get("released"):
+        st = story_stats(r["published"])   # told in episodes: count what is out, not what is still to come
     owner = r["owner"]
     return {"id": r.get_id(), "slug": r["slug"], "title": r["title"], "blurb": r["blurb"] or "", "genre": r["genre"] or "",
             "tags": r["tags"] or [], "rating": r["rating"] or "Everyone", "cover": r["cover"] or first_bg(data),

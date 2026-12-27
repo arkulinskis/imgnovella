@@ -18,6 +18,9 @@ class Beta(BetaTemplate):
         self.slug = ""
         self.at = {}   # the line on screen: {scene, k, line}
         self.sent = 0
+        self.read, self.ending, self._waiting = 0, "", False
+        self.reader = state.store_get("beta-reader") or str(window.NVK.randomId())
+        state.store_set("beta-reader", self.reader)
         self.main.visible = self.error_box.visible = False
         self.sent_line.visible = False
         self._kind("confusing")
@@ -42,20 +45,47 @@ class Beta(BetaTemplate):
         for k in ("landscape", "tablet", "wide", "auto"):
             self.stage.classes[k] = shape == k
         self._show_line()
-        self.player.play(r["data"], "beta-" + self.slug, r["title"], r["author"], on_line=self._line, on_scene=self._scene)
+        self.player.play(r["data"], "beta-" + self.slug, r["title"], r["author"], on_line=self._line, on_scene=self._scene,
+                         on_ending=self._ended)
 
     def leave(self):
         self.player.stop()
+        if self._waiting:
+            self._tell()
+
+    # ---- the creator sees how far each tester got (the page says so)
+    def _soon(self):
+        """At most one message every 5 seconds, always with the newest place."""
+        if not self._waiting:
+            self._waiting = True
+            window.setTimeout(self._tell, 5000)
+
+    def _tell(self, *args):
+        if not self._waiting:
+            return
+        self._waiting = False
+        try:
+            state.call_quiet("beta_progress", self.token, self.reader, dict(self.at, lines=self.read, name=(self.name_box.text or "").strip(), ending=self.ending))
+        except Exception as e:
+            print("beta_progress: %r" % e)   # never disturb the reading
+
+    def _ended(self, scene_id):
+        self.ending = str(scene_id or "")
+        self._waiting = True
+        self._tell()
 
     # ---- where the reader is
     def _scene(self, scene_id):
         self.at = {"scene": scene_id, "k": "", "line": ""}
         self._show_line()
+        self._soon()
 
     def _line(self, x):
         self.at = {"scene": x.get("scene") or "", "k": x.get("k") or "",
                    "line": ((x.get("who") or "") + ": " if x.get("who") else "") + (x.get("text") or "")}
+        self.read += 1
         self._show_line()
+        self._soon()
 
     def _show_line(self):
         line = str(self.at.get("line") or "")

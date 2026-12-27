@@ -1256,7 +1256,7 @@ function NovellaRuntime() {
       box.hidden = true; choicesEl.hidden = true; $('[data-qm]').hidden = true;
       Audio.sfx('chime');
       show('<div class="nvp-end k-neutral"><h2>To be continued</h2><p>Episode ' + (+sc.tbc || 2) + ' isn\'t out yet. Your place is kept on this device: press Continue on the title screen when it is.</p>' +
-        '<div class="nvp-btns">' + (back.length ? '<button type="button" data-act="lastchoice">Back to the last choice</button>' : '') + '<button type="button" class="pri" data-act="title">Title screen</button></div></div>', 'end');
+        '<div class="nvp-btns">' + (opts.onFollow ? '<button type="button" class="pri" data-act="follow">' + (opts.following && opts.following() ? 'You follow this novel' : 'Tell me when it is out') + '</button>' : '') + (back.length ? '<button type="button" data-act="lastchoice">Back to the last choice</button>' : '') + '<button type="button" class="pri" data-act="title">Title screen</button></div></div>', 'end');
       if (opts.onWait) try { opts.onWait(+sc.tbc || 2); } catch (e) {}
     }
     function finish(sc) {
@@ -1560,6 +1560,7 @@ function NovellaRuntime() {
         else if (a === 'credits') creditsScreen();
         else if (a === 'title') { Audio.music(S.title_music || '', aud(S.title_music)); titleScreen(); }
         else if (a === 'lastchoice') backToChoice();
+        else if (a === 'follow') { var fb = t.closest('[data-act]'); Promise.resolve(opts.onFollow()).then(function (on) { fb.textContent = on ? 'You follow this novel' : 'Tell me when it is out'; }); }
         else if (a === 'fullscreen') { var fs = root.requestFullscreen || root.webkitRequestFullscreen; if (document.fullscreenElement) document.exitFullscreen(); else if (fs) fs.call(root); }
         else if (a === 'forget') { P = { endings: {}, cgs: {}, lines: {}, scenes: {}, chose: {}, prefs: P.prefs }; saves = { slots: [] }; persist(); persistSaves(); toast('Progress forgotten'); }
         else if (a === 'close') { if (st) hideScreen(); else titleScreen(); }

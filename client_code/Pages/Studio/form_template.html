@@ -6,9 +6,11 @@
           <anvil-component type="Label" name="hello" prop:role='["page-title"]'></anvil-component>
           <anvil-component type="Label" name="lead" prop:role='["sd-lead"]'></anvil-component>
           <a class="sd-claude-link" href="#claude"><i class="ic ic-wand"></i>Write or rewrite novels with your own Claude</a>
+          <a class="sd-claude-link" href="#jam"><i class="ic ic-clock"></i>Write one in 48 hours</a>
         </div>
         <anvil-component type="Button" name="new_button" prop:text="New novel" prop:role='["btn", "btn-primary", "btn-lg", "ic-plus"]'></anvil-component>
       </div>
+      <div class="ep-news" role="status" anvil:dom-node="news"></div>
       <div class="sd-stats" anvil:name="stats">
         <div class="ui-card"><anvil-component type="Label" name="t_novels" prop:role='["sd-num"]'></anvil-component><span>novels</span></div>
         <div class="ui-card"><anvil-component type="Label" name="t_published" prop:role='["sd-num"]'></anvil-component><span>published</span></div>

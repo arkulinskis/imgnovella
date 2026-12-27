@@ -86,6 +86,27 @@
     if (location.hash === h && NVK.host.go) NVK.host.go(h); else location.hash = h;
   };
 
+  NVK.randomId = function () { return Array.from(crypto.getRandomValues(new Uint8Array(12)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); };
+  /* a time in the reader's own zone, with the zone's name */
+  NVK.when = function (iso) { return new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }); };
+  /* <input type="datetime-local"> -> UTC ('' when it isn't a time) */
+  NVK.localIso = function (v) { var d = v ? new Date(v) : null; return d && !isNaN(d) ? d.toISOString() : ''; };
+  /* Counts down to `target` on the server's clock (`now` = its time at this moment), whatever this device's clock says.
+     Reloads once at zero. Returns stop(). */
+  NVK.countdown = function (el, now, target, starts, done) {
+    var skew = new Date(now).getTime() - Date.now(), end = new Date(target).getTime(), t0 = performance.now(), base = Date.now(), over = false;
+    function p(n) { return ('0' + n).slice(-2); }
+    function draw() {
+      var s = Math.max(0, Math.ceil((end - (base + (performance.now() - t0) + skew)) / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+      if (new Date(target) - new Date(starts) === 48 * 3600e3) { h += d * 24; d = 0; }
+      el.innerHTML = (d ? '<span>' + d + '<small>' + (d === 1 ? 'day' : 'days') + '</small></span>' : '') + '<span>' + p(h) + '<small>hours</small></span><span>' + p(m) + '<small>min</small></span><span>' + p(s % 60) + '<small>sec</small></span>';
+      el.setAttribute('aria-label', (d ? d + ' days ' : '') + h + ' hours ' + m + ' minutes');
+      if (s <= 0 && !over) { over = true; clearInterval(iv); setTimeout(done, 1500); }
+    }
+    var iv = setInterval(draw, 1000); draw();
+    return function () { over = true; clearInterval(iv); };
+  };
+
   /* ------------------------------------------------------------------ toasts and dialogs */
   UI.toast = function (msg, kind) {
     if (NVK.host.toast) { try { NVK.host.toast(String(msg), kind || ''); return; } catch (e) { /* fall through */ } }

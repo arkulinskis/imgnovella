@@ -13,6 +13,8 @@ FREE = [
     "Every editor tool: story map, choices, 10 mini-games, test readers, the 3D story",
     "Publish to Discover or by link, embed anywhere, and sell your exported game",
     "5 novels with 40 pictures each, pictures up to 400 x 600",
+    "Proofreading, credits, reading options, episodes, covers, screenshots and store text",
+    "One translation per novel, and the trailer to watch",
     "A beta link on one novel at a time, up to 60 notes",
 ]
 PAID = [
@@ -20,6 +22,7 @@ PAID = [
     "100 novels with 300 pictures each",
     "60 sound files per novel, up to 4 MB each",
     "Beta links on all your novels at once, up to 2,000 notes each",
+    "Up to 12 translations per novel, and the trailer as a video file",
     "Exported games without the ImgNovella credit",
 ]
 PRICE = 29

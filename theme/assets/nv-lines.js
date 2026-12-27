@@ -264,6 +264,27 @@
     return out;
   };
 
+  /* The landing page's proof: five lines to correct, the list of changes, and the player's own box that shows the result */
+  NVL.demo = function (host) {
+    var L = [['Mira', 'You came back. I didnt think you would.', '#ff4f8b'], ['', 'The lanterns goes out, one by one.', ''], ['Mira', 'If you {if trust >= 2}still trust me{else}can forgive me{/if}, come with me.', '#ff4f8b'], ['Choice', 'Take her hand', ''], ['Choice', 'Stay were you are', '']];
+    var game = L.map(function (l) { return l[1]; }), last = 0;
+    NV.injectCss();
+    host.innerHTML = '<div class="px-proof"><div class="px-doc">' + L.map(function (l, i) { return '<div class="px-line"><span>' + (l[0] || 'Narration') + '</span><div contenteditable="true" role="textbox" spellcheck="false" aria-label="' + (l[0] || 'Narration') + ', line ' + (i + 1) + '" data-i="' + i + '">' + esc(l[1]) + '</div></div>'; }).join('') + '</div>' +
+      '<div class="px-side"><div class="px-game" aria-hidden="true"><div class="nvp nvp-tb-sakura nvp-font-rounded nvp-landscape nvp-still" style="--u:1px;--acc:#ff4f8b;--acc-ink:#221a2e"><div class="nvp-stage"><div class="nvp-bg"><img alt="" style="opacity:1" src="_/theme/demo-bg-festival.svg"></div><div class="nvp-ch" style="left:70%"><img alt="" src="_/theme/demo-mira-happy.svg"></div><div class="nvp-box"><div class="nvp-name" style="--who:#ff4f8b;--who-ink:#221a2e"></div><div class="nvp-text"></div></div></div></div></div><div class="px-list" role="status"></div><button type="button" class="ui-btn primary">Put it into the game</button></div></div>';
+    var list = host.querySelector('.px-list'), btn = host.querySelector('button'), f = host.querySelectorAll('[data-i]');
+    function show() { var l = L[last], n = host.querySelector('.nvp-name'); n.hidden = !l[0]; n.textContent = l[0]; host.querySelector('.nvp-text').textContent = NV.plain(game[last], { trust: 3 }); }
+    function changes() {
+      var out = []; Array.prototype.forEach.call(f, function (e, i) { var t = NVL.norm(e.textContent); if (t !== game[i]) out.push({ i: i, t: t }); });
+      list.innerHTML = out.length ? out.map(function (c) { return '<p><b>' + (L[c.i][0] || 'Narration') + '</b> ' + NVL.diff(game[c.i], c.t) + NVL.markup(game[c.i], c.t).map(function (w) { return '<small>' + esc(w) + '</small>'; }).join('') + '</p>'; }).join('') : '<p>No changes yet. There are three mistakes to find.</p>';
+      btn.disabled = !out.length; return out;
+    }
+    host.addEventListener('input', changes);
+    host.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.hasAttribute('data-i')) { e.preventDefault(); var n = f[+e.target.getAttribute('data-i') + 1]; if (n) n.focus(); } });
+    host.addEventListener('paste', function (e) { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\s+/g, ' ')); });
+    btn.onclick = function () { changes().forEach(function (c) { game[c.i] = c.t; last = c.i; }); show(); changes(); list.innerHTML = '<p>In the game. That is the whole idea.</p>'; };
+    show(); changes();
+  };
+
   /* ---------------------------------------------------------------- does it fit? The player's own text box, in every stage shape */
   /* the tightest stage each shape can give: "fits any screen" is a squarish phone and a squarish window */
   NVL.SHAPES = [['portrait', 'Phone', 400, 600, 1], ['tablet', 'Tablet', 400, 533, 1], ['landscape', 'Laptop', 600, 400, 0], ['wide', 'Widescreen', 711, 400, 0], ['auto', 'Any screen, upright', 400, 533, 1], ['auto', 'Any screen, sideways', 533, 400, 0]];

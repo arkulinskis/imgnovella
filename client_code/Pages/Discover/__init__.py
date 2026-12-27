@@ -1,7 +1,7 @@
 from anvil import *
 
 from ._anvil_designer import DiscoverTemplate
-from ... import router, state
+from ... import nv, router, state
 
 SORTS = [("Popular", "popular"), ("Newest", "new"), ("Most liked", "liked")]
 
@@ -20,6 +20,7 @@ class Discover(DiscoverTemplate):
         state.set_attr(self.cta_link, "href", "#studio" if state.me() else "#auth/signup")
         self.chips.add_event_handler("x-genre", self._pick_genre)
         self.load()
+        nv.episode_news(self.dom_nodes["news"])
 
     def load(self):
         q = (self.search_box.text or "").strip()

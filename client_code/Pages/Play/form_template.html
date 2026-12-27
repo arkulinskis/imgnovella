@@ -18,6 +18,7 @@
               <anvil-component type="Label" name="genre" prop:role='["badge"]'></anvil-component>
               <anvil-component type="Label" name="rating" prop:role='["badge"]'></anvil-component>
               <anvil-component type="Label" name="featured" prop:text="Featured" prop:role='["badge", "badge-brand"]'></anvil-component>
+              <anvil-component type="Label" name="example" prop:text="Example" prop:role='["badge"]'></anvil-component>
             </div>
             <anvil-component type="Label" name="title" prop:role='["pl-title"]'></anvil-component>
             <div class="pl-by">
@@ -26,11 +27,17 @@
             </div>
           </div>
           <anvil-component type="Label" name="blurb" prop:role='["pl-blurb"]'></anvil-component>
+          <anvil-component type="Label" name="langs" prop:role='["fine-print"]'></anvil-component>
           <anvil-component type="RepeatingPanel" name="tags" prop:item_template="ImgNovella.Items.Tag" prop:role='["pl-tags"]'></anvil-component>
           <div class="pl-acts">
             <anvil-component type="Button" name="like_button" prop:text="Like" prop:role='["btn", "ic-heart"]'></anvil-component>
             <anvil-component type="Button" name="share_button" prop:text="Share" prop:role='["btn", "ic-link"]'></anvil-component>
             <a class="ui-btn" href="#studio" anvil:name="edit_link"><i class="ic ic-edit"></i>Edit</a>
+          </div>
+          <div class="pl-got pl-follow" anvil:name="follow_box">
+            <anvil-component type="Label" name="follow_line"></anvil-component>
+            <anvil-component type="Button" name="follow_button" prop:text="Follow" prop:role='["btn", "btn-sm", "ic-bell"]'></anvil-component>
+            <anvil-component type="CheckBox" name="mail_box" prop:text="Also by e-mail, once ImgNovella offers that (you can stop it any time)"></anvil-component>
           </div>
           <div class="pl-got" anvil:name="share_box">
             <anvil-component type="Label" name="share_line"></anvil-component>

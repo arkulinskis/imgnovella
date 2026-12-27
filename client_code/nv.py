@@ -117,6 +117,32 @@ def setup():
         host[name] = fn
 
 
+def reader_id(make=False):
+    """A random id for this browser, so readers without an account can follow a novel. Made only when somebody follows."""
+    rid = state.store_get("reader") or ""
+    if not rid and make:
+        rid = str(window.NVK.randomId())
+        state.store_set("reader", rid)
+        if state.store_get("reader") != rid:
+            return ""   # a private window keeps nothing
+    return rid
+
+
+def episode_news(node):
+    """New episodes of novels this person follows, as lines in a DOM node (Studio and Discover). Nothing new: stays empty."""
+    rid = reader_id()
+    if not rid and not state.me():
+        return
+    try:
+        news = anvil.server.call_s("episode_news", rid or None) or []
+    except Exception as e:
+        print("episode_news: %r" % e)
+        return
+    esc = window.UI.esc
+    node.innerHTML = "".join('<p><b>Episode %d of %s is out%s</b><a class="ui-btn sm primary" href="%s">Go on reading</a></p>' % (
+        x["n"], esc(x["title"]), (": " + esc(x["episode"])) if x["episode"] else "", router.href("play", x["slug"])) for x in news[:3])
+
+
 def copy_text(text):
     """Copy to the clipboard (ED.copy shows the toast and falls back to a prompt)."""
     window.ED.copy(text)

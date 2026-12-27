@@ -33,8 +33,17 @@
     const says = []; src.scenes.forEach((s) => s.steps.forEach((x) => { if (x.t === 'say') says.push({ scene: s.id, k: x.k, line: NV.plain(x.text, {}) }); }));
     const notes = [['confusing', 'I did not know who was talking here.', 'Mika', 6], ['love', 'This line got me. Please keep it.', '', 24], ['typo', 'There is a word missing, I think.', 'Jonas', 60]];
     for (const n of notes) await UI.api('beta_note', token, Object.assign({ kind: n[0], text: n[1], name: n[2] }, says[n[3] % says.length]));
+    // two testers on the way, a translation with gaps, moods, two episodes, a jam
+    for (const [who, i, end] of [['Mika', 30, ''], ['Jonas', 31, ''], ['', 200, src.scenes.find((s) => s.ending).id]]) await UI.api('beta_progress', token, NVK.randomId(), Object.assign({ name: who, lines: i, ending: end }, says[i % says.length]));
+    const st = await UI.api('get_story', id), D = st.data, U = NVL.units(D), fr = {};
+    U.slice(0, 40).forEach((u, i) => { if (i % 7) fr[u.key] = [u.text.length > 90 ? u.text + ' ' + u.text + ' ' + u.text : 'Fr. ' + u.text, i % 11 ? NVL.fp(u.text) : 'old']; });
+    D.langs = [{ code: 'fr', name: 'Français', title: 'Nuit des lanternes', on: true, lines: fr }];
+    const cast = D.chars.filter((c) => c.poses.length); D.moods = ['neutral', 'happy', 'sad', 'tired'];
+    const deep = D.scenes.filter((s) => !s.ending && s.id !== D.start)[Math.floor(D.scenes.length / 2)]; D.episodes = [{ scene: deep.id, title: 'The second night' }]; D.settings.released = 1;
+    await UI.api('publish_story', id, 'unlisted', D, st.rev);
+    const jam = (await UI.api('jam_create', 'Rainy weekend jam', 'A door that should be closed', null)).jam.code;
     const at = '#edit/' + encodeURIComponent(id) + '/';
-    window.SEED = { studio: '#studio', map: at + 'map', write: at + 'write', routes: at + 'routes', notes: at + 'notes', settings: at + 'settings', beta: '#beta/' + token, play: '#play/' + slug, own: slug, id: id };
+    window.SEED = { studio: '#studio', map: at + 'map', write: at + 'write', routes: at + 'routes', notes: at + 'notes', text: at + 'text', cast: at + 'cast', release: at + 'release', jam: '#jam/' + jam, jams: '#jam', settings: at + 'settings', beta: '#beta/' + token, play: '#play/' + slug, own: slug, id: id };
     return window.SEED;
   } catch (e) {
     return { error: String(e && e.message || e) };

@@ -1,7 +1,7 @@
 from anvil import *
 
 from ._anvil_designer import StudioTemplate
-from ... import lifetime, router, state
+from ... import lifetime, nv, router, state
 
 
 class Studio(StudioTemplate):
@@ -16,6 +16,7 @@ class Studio(StudioTemplate):
         self.list.add_event_handler("x-claude", self._claude)
         state.heading(self.hello, 1)
         self.load()
+        nv.episode_news(self.dom_nodes["news"])
 
     def load(self):
         d = state.call("studio_home")
