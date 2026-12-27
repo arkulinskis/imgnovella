@@ -12,8 +12,10 @@ pictures and sounds) marked with stories.claude = {from, from_title, via, at, su
 draft that was never published may be updated in place by the connection (so asking for "one more pass" doesn't
 pile up copies).
 """
+import difflib
 import io
 import json
+import secrets
 import zipfile
 
 import anvil.server
@@ -76,6 +78,54 @@ def check_script(text, r=None):
     return data, meta, N.check(data, known), []
 
 
+def carry_over(base, data):
+    """What a script can't say, taken from the novel it came from: the keys of lines that stayed (beta notes and translations
+    hang on them), and translations, credits, expressions or episodes when the script has no lines about them at all."""
+    old = {s["id"]: s for s in base.get("scenes") or []}
+
+    def plain(st):
+        return json.dumps({k: v for k, v in st.items() if k != "k" and v not in (None, "", [])}, sort_keys=True)
+    moved = {}
+    for s in data["scenes"]:
+        prev = list((old.get(s["id"]) or {}).get("steps") or [])
+        a, b = [plain(x) for x in prev], [plain(x) for x in s["steps"]]
+        m = difflib.SequenceMatcher(None, a, b, autojunk=False)
+        fit, taken = {}, set()
+        for op, i1, i2, j1, j2 in m.get_opcodes():
+            for i, j in zip(range(i1, i2), range(j1, j2)):   # a rewritten line in the same place keeps its key too
+                if op in ("equal", "replace") and prev[i].get("k") and prev[i]["t"] == s["steps"][j]["t"]:
+                    fit[j] = prev[i]["k"]
+                    taken.add(prev[i]["k"])
+        for j, st in enumerate(s["steps"]):
+            new = fit.get(j)
+            while not new or (j not in fit and new in taken):
+                new = "k" + secrets.token_hex(4)
+            taken.add(new)
+            if st.get("k"):
+                moved["%s/%s" % (s["id"], st["k"])] = "%s/%s" % (s["id"], new)
+            st["k"] = new
+    for g in data.get("langs") or []:
+        g["lines"] = {("/".join([moved.get("/".join(k.split("/")[:2]), "/".join(k.split("/")[:2]))] + k.split("/")[2:])): v for k, v in g["lines"].items()}
+    have = {g["code"] for g in data.get("langs") or []}
+    missing = [g for g in base.get("langs") or [] if g["code"] not in have]
+    if missing:
+        was, now = {}, N.units(data)
+        for key, where, text in N.units(base):
+            was.setdefault((where, text), key)
+            was.setdefault(text, key)
+        for g in missing:
+            lines = {k: v for k, w, t in now for v in [g["lines"].get(k) or g["lines"].get(was.get((w, t)) or was.get(t) or "")] if v}
+            data.setdefault("langs", []).append(dict(g, lines=lines))
+    ids = {s["id"] for s in data["scenes"]}
+    for k in ("moods", "assets"):
+        if base.get(k) and not data.get(k):
+            data[k] = base[k]
+    if base.get("episodes") and not data.get("episodes"):
+        data["episodes"] = [e for e in base["episodes"] if e["scene"] in ids]
+        data["settings"]["released"] = (base.get("settings") or {}).get("released") or 1
+    return Stories.clean_story(data)
+
+
 def _apply_meta(row, meta):
     """Title, blurb, genre, rating and tags from the script's !meta line (each checked like Settings does)."""
     meta = meta if isinstance(meta, dict) else {}
@@ -119,6 +169,13 @@ def save_from_claude(me, text, base_id=None, via="paste", in_place=False):
         r["errors"] = errors[:40]
         return r
     before = (base["data"] if base is not None else None) or {}
+    if base is not None:
+        data = carry_over(before, data)
+        bad = Stories._too_many_langs(base, data)
+        if bad:
+            return C.fail(bad)
+    elif len(data.get("langs") or []) > C.limits(me)["langs"]:
+        return C.fail("The %s plan has %d more language per novel. Take one !lang out, or go Pro." % (C.limits(me)["label"], C.limits(me)["langs"]))
     summary = N.summarize(before, data) if base is not None else N.summarize({}, data)
     info = {"via": via, "at": C.iso(C.now()), "summary": summary["lines"][:12], "from": None, "from_title": None}
     if base is not None:

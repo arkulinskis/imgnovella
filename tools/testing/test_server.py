@@ -734,7 +734,167 @@ if "legal_server" in M:
 
 # ---------------------------------------------------------------------------------- every callable is covered by a permission check
 # A callable that changes data without require_user / a C.require_* check is a security hole. List the public ones here.
-PUBLIC = {"count_visit", "log_client_error", "session_ping", "get_me", "submit_feedback", "library", "get_play", "record_play", "report_story", "creator_page", "beta_play", "beta_note", "legal_state", "legal_accept", "lifetime_status", "lifetime_confirm"}
+# ---------------------------------------------------------------------------------- 2026-12-26: conflicts, episodes, languages, credits, jams, testers
+ST, EP, JM, CK = M["Stories"], M["Episodes"], M["Jams"], M["ClaudeKit"]
+as_user(ana)
+for r in list(T.stories.search(owner=ana)):
+    ST.delete_story_rows(r)
+b_ = ok(call("create_story", "Two windows", "starter"))["story"]
+g0 = call("get_story", b_["id"])
+one, two = json.loads(json.dumps(g0["data"])), json.loads(json.dumps(g0["data"]))
+one["scenes"][0]["name"] = "From window one"
+r1 = ok(call("save_story", b_["id"], one, g0["rev"]))
+two["scenes"][0]["name"] = "From window two"
+r2 = call("save_story", b_["id"], two, g0["rev"])
+assert r2.get("ok") is False and r2["conflict"] is True and call("get_story", b_["id"])["data"]["scenes"][0]["name"] == "From window one", "never overwritten silently"
+assert call("get_story", b_["id"])["rev"] == r1["rev"], "the fingerprint survives the database"
+ok(call("save_story", b_["id"], two, r1["rev"]))
+ok(call("save_story", b_["id"], two))   # an old window without a fingerprint still saves
+# no names made from e-mail addresses, anywhere others look
+ana_name, ana["display_name"] = ana["display_name"], ""
+assert call("studio_home")["stories"][0]["author"] == "An ImgNovella creator"
+ana["display_name"] = ana_name
+
+d_ = call("get_story", b_["id"])["data"]
+sc = {x["id"]: x for x in d_["scenes"]}
+first = d_["scenes"][0]
+say = [x for x in first["steps"] if x["t"] == "say"][0]
+later = [c["to"] for x in d_["scenes"] for c in x["choices"] if c["to"] != d_["start"]][0]
+fp = NS.fingerprint
+d_["moods"] = ["happy", "happy", " ", "proud"]
+d_["assets"] = {"demo:bg-cafe": {"by": "Me", "lic": "own", "src": "javascript:alert(1)", "note": "private"}, "evil key": {"by": "x"}, "i" + "0" * 24: {"by": "", "lic": "nonsense"}}
+d_["langs"] = [{"code": "fr", "name": "Fran\u00e7ais", "on": True, "title": "Deux", "lines": {first["id"] + "/" + say["k"]: ["Bonjour <b>", fp(say["text"])], "../x": ["no", "1"], later + "/zz": ["secret plan", "1"]}},
+               {"code": "fr", "name": "again"}, {"code": "<x>", "name": "bad"}]
+d_["episodes"] = [{"scene": later, "title": "The twist"}, {"scene": "nowhere", "title": "x"}, {"scene": d_["start"], "title": "the start is episode one"}]
+d_["settings"]["released"] = 9
+c_ = ST.clean_story(d_)
+assert c_["moods"] == ["happy", "proud"] and c_["assets"] == {"demo:bg-cafe": {"by": "Me", "lic": "own", "src": "", "note": "private"}}, c_["assets"]
+assert len(c_["langs"]) == 1 and "../x" not in c_["langs"][0]["lines"] and [e["scene"] for e in c_["episodes"]] == [later] and c_["settings"]["released"] == 2
+assert not {"moods", "langs", "assets", "episodes"} & set(ST.clean_story(M["DemoStories"].cherry())), "old novels keep the document they had"
+assert ST.released_part(c_) is c_, "everything is out: the whole novel"
+c_["settings"]["released"] = 1
+ok(call("save_story", b_["id"], c_))
+ok(call("update_story_meta", b_["id"], {"genre": "Romance"}))
+pub_ = ok(call("publish_story", b_["id"], "public"))["story"]
+as_user(None)
+seen_ = call("get_play", pub_["slug"])
+shut = [x for x in seen_["data"]["scenes"] if x["id"] == later][0]
+assert shut["tbc"] == 2 and shut["steps"] == [] and shut["name"] == "To be continued"
+hidden_ = [x["text"] for x in sc[later]["steps"] if x["t"] == "say" and len(x["text"]) > 20]
+raw = json.dumps(seen_)
+assert hidden_ and not any(json.dumps(t)[1:-1] in raw for t in hidden_) and "The twist" not in raw and "secret plan" not in raw and "private" not in raw, "a later episode never leaves the server"
+assert call("get_play", pub_["slug"], True).get("ok") is False, "strangers can't read the draft"
+rd1, rd2 = "a1b2c3d4e5f6g7", "zzzzzzzzzzzzzz"
+assert call("follow_state", pub_["slug"], rd1)["can"] and not call("follow_state", pub_["slug"], rd1)["on"]
+bad(call("follow_story", pub_["slug"], None, True))
+ok(call("follow_story", pub_["slug"], rd1, True))
+ok(call("follow_story", pub_["slug"], rd1, True))
+assert call("episode_news", rd1) == [] and call("episode_news", rd2) == []
+as_user(bob)
+ok(call("follow_story", pub_["slug"], None, True))
+assert ok(call("follow_email", pub_["slug"], True))["email"] is True
+as_user(ana)
+assert call("get_story", b_["id"])["followers"] == 2
+c_["settings"]["released"] = 2
+ok(call("publish_story", b_["id"], "public", c_))
+pv = ok(call("episode_mail_preview", b_["id"]))
+assert pv["on"] is False and pv["yes"] == 1 and "follow-off" in pv["mail"]["text"] and "bob" not in json.dumps(pv).lower()
+as_user(None)
+news = call("episode_news", rd1)
+assert [(x["slug"], x["n"], x["episode"]) for x in news] == [(pub_["slug"], 2, "The twist")], news
+call("episode_seen", pub_["slug"], rd1)
+assert call("episode_news", rd1) == []
+assert denied("follow_email", pub_["slug"], True) and denied("episode_mail_preview", b_["id"])
+as_user(bob)
+assert len(call("episode_news", None)) == 1
+key_ = T.follows.get(user=bob)["key"]
+OFF = anvil.server.ENDPOINTS["/follow-off/:key"]
+anvil.server.request.method = "GET"
+assert "Stop" in OFF(key=key_).body and T.follows.get(user=bob)["email_ok"] is True, "a mail scanner that opens the link changes nothing"
+anvil.server.request.method = "POST"
+OFF(key=key_)
+assert T.follows.get(user=bob)["email_ok"] is False
+anvil.server.request.method = "GET"
+
+# the script keeps everything; Claude's version keeps line keys and translations
+as_user(ana)
+row_ = C_ROW(b_["id"])
+script = CK.script_of(row_)
+back, _, errs = NS.parse(script)
+assert not errs, errs[:3]
+row_["data"]["langs"][0]["lines"].pop(later + "/zz")   # a translation of a line that no longer exists isn't written
+again = CK.carry_over(row_["data"], ST.clean_story(back))
+for a_ in again:
+    assert _plain_story(again)[a_] == _plain_story(ST.clean_story(row_["data"]))[a_], (a_, again[a_] if a_ != "scenes" else "", row_["data"][a_] if a_ != "scenes" else "")
+assert _plain_story(again) == _plain_story(ST.clean_story(row_["data"])), "script round trip with languages, credits, episodes and expressions"
+assert again["scenes"][0]["steps"][0].get("k") == row_["data"]["scenes"][0]["steps"][0].get("k")
+short = NS.parse("\n".join(l for l in script.splitlines() if not l.startswith(("!tr", "!lang", "!credit", "!episode", "!mood"))).replace(say["text"], "A new first line"))[0]
+kept = CK.carry_over(row_["data"], ST.clean_story(short))
+assert kept["episodes"] == row_["data"]["episodes"] and kept["assets"] == row_["data"]["assets"] and kept["langs"][0]["code"] == "fr"
+k_ = first["id"] + "/" + say["k"]
+assert kept["langs"][0]["lines"][k_][1] != fp("A new first line"), "the translation stays and shows as outdated"
+two_l = json.loads(json.dumps(row_["data"]))
+two_l["langs"].append({"code": "de", "name": "Deutsch", "on": False, "lines": {}})
+bad(call("save_story", b_["id"], two_l), "Free: one more language")
+
+# testers: where each one quit, only for the creator
+lk_ = ok(call("beta_link", b_["id"], "open"))["beta"]
+as_user(None)
+at_ = {"scene": first["id"], "k": say["k"], "line": say["text"], "lines": 3, "name": "Kim"}
+call("beta_progress", lk_["token"], rd1, at_)
+call("beta_progress", lk_["token"], rd1, dict(at_, lines=5))
+call("beta_progress", lk_["token"], rd2, dict(at_, ending=[x["id"] for x in d_["scenes"] if x["ending"]][0], name=""))
+call("beta_progress", lk_["token"], rd2, dict(at_, scene="nope"))
+call("beta_progress", "wrong", rd2, at_)
+assert denied("beta_state", b_["id"])
+as_user(ana)
+reads = call("beta_state", b_["id"])["beta"]["reads"]
+assert len(reads) == 2 and sorted((x["name"], x["lines"], x["done"]) for x in reads) == [("", 3, True), ("Kim", 5, False)], reads
+assert rd1 not in json.dumps(reads)
+
+# jams: the server's clock, 48 hours, one entry each, ordinary publishing
+as_user(None)
+assert denied("jam_create", "x") and denied("jam_join", "x", "ship", "T", "Drama") and denied("jam_publish", "x") and denied("my_jams")
+as_user(ana)
+bad(call("jam_create", "x"))
+bad(call("jam_create", "Winter jam", "", "yesterday"))
+bad(call("jam_create", "Winter jam", "", "2020-01-01T10:00:00+02:00"))
+soon = (now + dt.timedelta(days=2)).astimezone(dt.timezone(dt.timedelta(hours=9)))
+j1 = ok(call("jam_create", "Winter jam", "Snow <script>", soon.isoformat()))["jam"]
+assert j1["phase"] == "before" and j1["starts"].startswith((now + dt.timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")), "a start time in Tokyo is the same moment"
+as_user(bob)
+v_ = ok(call("jam_get", j1["code"]))["jam"]
+assert v_["theme"] == "" and v_["secret"] is True and v_["own"] is False, "the theme stays secret until it starts"
+bad(call("jam_join", j1["code"], "ship", "Mine", "Drama"))
+j2 = ok(call("jam_create", "Now jam"))["jam"]
+assert (dt.datetime.fromisoformat(j2["ends"]) - dt.datetime.fromisoformat(j2["starts"])).total_seconds() == 48 * 3600
+for r in list(T.stories.search(owner=bob)):
+    ST.delete_story_rows(r)
+bad(call("jam_join", j2["code"], "ship", "Mine", "Nope"))
+je = ok(call("jam_join", j2["code"], "ship", "Mine", "Drama"))
+bad(call("jam_join", j2["code"], "ship", "Again", "Drama"))
+assert je["jam"]["people"] == 1 and je["jam"]["entries"] == []
+assert ok(call("jam_publish", j2["code"]))["jam"]["entries"][0]["late"] is False
+T.jams.get(code=j2["code"])["ends"] = now - dt.timedelta(minutes=1)
+bad(call("jam_join", j2["code"], "ship", "Late", "Drama"))
+for k__ in [x["key"] for x in je["jam"]["starters"]]:
+    sd = ST.clean_story(M["JamStarters"].build(k__))
+    assert not [x for x in NS.check(sd) if x["lvl"] == "error" and k__ != "blank"], k__
+    assert k__ == "blank" or not off_stage(sd), k__
+as_user(admin)
+ST.delete_story_rows(C_ROW(je["story_id"]))
+assert call("jam_get", j2["code"])["jam"]["entries"] == []
+# example novels: the made-up counts of older databases are taken off once, real readers' stay
+D_ = M["DemoData"]
+old_ = {d[1]: d for d in M["DemoStories"].DEMO}
+for r in T.stories.search(is_demo=True):
+    r["plays"], r["likes"] = old_[r["title"]][8] + 3, old_[r["title"]][9]
+M["common"].set_setting("demo_counts", None)
+D_.ensure_loaded()
+D_.ensure_loaded()
+assert all(r["plays"] == 3 and r["likes"] == 0 for r in T.stories.search(is_demo=True))
+
+PUBLIC = {"count_visit", "log_client_error", "session_ping", "get_me", "submit_feedback", "library", "get_play", "record_play", "report_story", "creator_page", "beta_play", "beta_note", "beta_progress", "follow_state", "follow_story", "episode_news", "episode_seen", "jam_get", "legal_state", "legal_accept", "lifetime_status", "lifetime_confirm"}
 for name, (f, need) in sorted(anvil.server.CALLABLES.items()):
     if name in PUBLIC:
         continue

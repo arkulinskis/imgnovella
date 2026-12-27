@@ -46,7 +46,7 @@ def page(body, app, title, status=200):
            "font-src https://fonts.gstatic.com; img-src %s data:; media-src %s; connect-src %s; frame-ancestors *" % (src, src, src, src, src))
     html = ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
             "<meta name=\"robots\" content=\"noindex\"><title>%s</title>"
-            "<link href=\"https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&amp;family=Nunito:wght@400;700;800&amp;display=swap\" rel=\"stylesheet\">"
+            "<link href=\"https://fonts.googleapis.com/css2?family=Andika:wght@400;700&amp;family=Baloo+2:wght@700;800&amp;family=Nunito:wght@400;700;800&amp;display=swap\" rel=\"stylesheet\">"
             "<link href=\"%s/_/theme/nv-embed.css\" rel=\"stylesheet\"></head><body>%s</body></html>" % (_esc(title), _esc(app), body))
     return anvil.server.HttpResponse(status, html, headers={"Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": csp,
                                                             "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -60,7 +60,7 @@ def embed(slug, **kw):
     if r is None or not allowed(r):
         return page("<div class=\"em-gone\"><p>This novel isn't available here.</p><a href=\"%s/#discover\" target=\"_blank\" rel=\"noopener\">"
                     "Find another one on ImgNovella</a></div>" % _esc(app), app, "ImgNovella", 404)
-    data = json.dumps({"story": r["published"], "slug": r["slug"], "title": r["title"], "author": C.name_of(r["owner"]), "app": app, "api": api})
+    data = json.dumps({"story": Stories.public_doc(r["published"]), "slug": r["slug"], "title": r["title"], "author": C.public_name(r["owner"]), "app": app, "api": api})
     data = data.replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     link = "%s/#play/%s" % (app, r["slug"])
     body = ("<div id=\"nv\"></div><p class=\"em-bar\"><a href=\"%s\" target=\"_blank\" rel=\"noopener\">Open on ImgNovella</a>"

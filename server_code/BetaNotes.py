@@ -47,11 +47,31 @@ def _state(r):
     notes = app_tables.beta_notes.search(tables.order_by("created", ascending=False), story=r)
     return {"token": link["token"] if link is not None else "", "open": bool(link is not None and link["open"]),
             "ask": (link["ask"] or "") if link is not None else "", "opens": int(link["opens"] or 0) if link is not None else 0,
-            "notes": [note_dict(n) for n in notes], "limits": C.limits(r["owner"])}
+            "notes": [note_dict(n) for n in notes], "reads": reads_of(r), "limits": C.limits(r["owner"])}
+
+
+def reads_ready():
+    try:
+        return app_tables.beta_reads is not None
+    except Exception as e:   # the table arrives with the schema change of 2026-12-26
+        print("beta_reads: %r" % (e,))
+        return False
+
+
+def reads_of(r):
+    """How far each tester got: one row per browser that opened the link (a random id, and a name only if they typed one)."""
+    if not reads_ready():
+        return []
+    rows = app_tables.beta_reads.search(tables.order_by("updated", ascending=False), story=r)
+    return [{"name": x["name"] or "", "scene": x["scene"] or "", "k": x["line_key"] or "", "line": x["line"] or "", "lines": int(x["lines"] or 0),
+             "done": bool(x["finished"]), "ending": x["ending"] or "", "started": _iso(x["started"]), "updated": _iso(x["updated"])} for x in rows[:200]]
 
 
 def remove_for(r):
-    """Deleting a novel deletes its beta link and notes (Stories.delete_story_rows)."""
+    """Deleting a novel deletes its beta link, notes and reads (Stories.delete_story_rows)."""
+    if reads_ready():
+        for x in app_tables.beta_reads.search(story=r):
+            x.delete()
     if ready():
         for t in (app_tables.beta_notes, app_tables.beta_links):
             for x in t.search(story=r):
@@ -134,6 +154,13 @@ def _by_token(token):
     return row
 
 
+@tables.in_transaction
+def _opened(link_id):
+    row = app_tables.beta_links.get_by_id(link_id)
+    if row is not None:
+        row["opens"] = int(row["opens"] or 0) + 1
+
+
 CLOSED = "This beta link is closed, or it never existed. Ask the creator for a new one."
 
 
@@ -146,8 +173,8 @@ def beta_play(token):
     seen = anvil.server.session.get("beta_seen") or []
     if token not in seen:
         getattr(anvil.server, "session")["beta_seen"] = (seen + [token])[-20:]
-        row["opens"] = int(row["opens"] or 0) + 1
-    return C.ok(title=r["title"], author=C.name_of(r["owner"]), blurb=r["blurb"] or "", rating=r["rating"] or "Everyone", slug=r["slug"],
+        _opened(row.get_id())
+    return C.ok(title=r["title"], author=C.public_name(r["owner"]), blurb=r["blurb"] or "", rating=r["rating"] or "Everyone", slug=r["slug"],
                 ask=row["ask"] or "", data=r["data"] or {}, version=C.iso(r["updated"]))
 
 
@@ -175,3 +202,41 @@ def beta_note(token, note):
     app_tables.beta_notes.add_row(story=r, kind=kind, text=text, name=C.text(note.get("name"), 40), scene=scene, line_key=key,
                                   line=C.text(note.get("line"), 300), done=False, created=C.now())
     return C.ok()
+
+
+READER = re.compile(r"^[a-z0-9]{12,40}$")
+
+
+@anvil.server.callable
+def beta_progress(token, reader, at):
+    """Where this tester is now. Sent by the beta page while they read, so the creator sees the line where they quit.
+    reader: a random id made in their browser for this link; no account, no address, nothing else about them."""
+    row = _by_token(token)
+    if row is None or not reads_ready() or not isinstance(reader, str) or not READER.match(reader):
+        return C.ok()
+    at = at if isinstance(at, dict) else {}
+    if C.rate_limited("beta_progress", 900, 3600):
+        return C.ok()
+    r = row["story"]
+    scenes = {s["id"]: s for s in (r["data"] or {}).get("scenes") or []}
+    end = _id(at.get("ending"))
+    vals = {"scene": _id(at.get("scene")), "line_key": _id(at.get("k")), "line": C.text(at.get("line"), 160), "lines": int(Stories._num(at.get("lines"), 0, 99999)),
+            "name": C.text(at.get("name"), 40), "updated": C.now()}
+    if vals["scene"] not in scenes:
+        return C.ok()
+    if end in scenes and scenes[end].get("ending"):
+        vals.update(finished=True, ending=end)
+    _progress(row.get_id(), reader, vals)
+    return C.ok()
+
+
+@tables.in_transaction
+def _progress(link_id, reader, vals):
+    link = app_tables.beta_links.get_by_id(link_id)
+    if link is None:
+        return
+    rows = list(app_tables.beta_reads.search(story=link["story"], reader=reader))
+    if rows:
+        rows[0].update(**vals)
+    elif len(app_tables.beta_reads.search(story=link["story"])) < 500:
+        app_tables.beta_reads.add_row(**dict({"finished": False, "ending": ""}, story=link["story"], reader=reader, started=C.now(), **vals))

@@ -5,6 +5,8 @@ A story's `data` is one JSON document (see clean_story for its exact shape). The
 document (autosave); `published` is a frozen copy made when the creator presses Publish, so players never
 see half-finished edits. Text is stored raw: the browser always escapes it before showing it.
 """
+import hashlib
+import json
 import math
 import re
 import secrets
@@ -48,6 +50,10 @@ STEP_FIELDS = {
              "win": "id", "lose": "id", "retry": "bool", "skip": "bool", "var": "var"},
     "note": {"text": 1000},
 }
+LANG = re.compile(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$")
+LINE_KEY = re.compile(r"^[A-Za-z0-9_-]{1,40}(/[A-Za-z0-9_-]{1,40}){0,3}$")
+ASSET = re.compile(r"^(demo:[a-z0-9-]{2,40}|[ia][0-9a-f]{12,40})$")
+LICENCES = ("own", "commission", "cc0", "ccby", "ccbysa", "ccbynd", "ccbync", "paid", "ai", "other")
 COMMON_FIELDS = {"k": "id", "if": 300}
 SHAPES = ("portrait", "tablet", "landscape", "wide", "auto")  # phone 2:3, tablet 3:4, laptop 3:2, PC 16:9, fits any screen
 SETTINGS = {"orientation": SHAPES, "textbox": ("sakura", "midnight", "paper", "pixel"),
@@ -169,6 +175,55 @@ def _var(v):
     return {"name": v["name"], "type": typ, "init": init, "note": _s(v.get("note"), 200)}
 
 
+def _web(v):
+    v = _s(v, 300)
+    return v if re.match(r"^https?://[^\s\"'<>]+$", v) else ""
+
+
+def _moods(lst):
+    """Expression names of the whole novel, in order: every character should have a picture for each."""
+    out = []
+    for m in (lst if isinstance(lst, list) else [])[:24]:
+        m = _s(m, 40)
+        if m and m not in out:
+            out.append(m)
+    return out
+
+
+def _langs(lst):
+    """Translations: {code, name, title, on (readers may pick it), lines: {line key: [text, fingerprint of the original]}}."""
+    out = []
+    for g in (lst if isinstance(lst, list) else [])[:12]:
+        if not isinstance(g, dict) or not LANG.match(str(g.get("code") or "")) or g["code"] in [x["code"] for x in out]:
+            continue
+        lines, src = {}, g.get("lines")
+        for k, v in list((src if isinstance(src, dict) else {}).items())[:20000]:
+            if isinstance(k, str) and LINE_KEY.match(k) and isinstance(v, (list, tuple)) and len(v) == 2 and _s(v[0], 2000):
+                lines[k] = [_s(v[0], 2000), _s(v[1], 12)]
+        out.append({"code": g["code"], "name": _s(g.get("name"), 40) or g["code"], "title": _s(g.get("title"), 80), "on": g.get("on") is True, "lines": lines})
+    return out
+
+
+def _assets(d):
+    """Where each picture and sound came from: {file key: {by, lic, src, note}}. Built-in art and sounds need no entry."""
+    out = {}
+    for k, v in list((d if isinstance(d, dict) else {}).items())[:500]:
+        if isinstance(k, str) and ASSET.match(k) and isinstance(v, dict):
+            e = {"by": _s(v.get("by"), 80), "lic": v.get("lic") if v.get("lic") in LICENCES else "", "src": _web(v.get("src")), "note": _s(v.get("note"), 160)}
+            if any(e.values()):
+                out[k] = e
+    return out
+
+
+def _episodes(lst, ids):
+    """Episodes after the first: [{scene (where it begins), title}]. Episode one begins at the story's start."""
+    out = []
+    for e in (lst if isinstance(lst, list) else [])[:60]:
+        if isinstance(e, dict) and e.get("scene") in ids and e["scene"] not in [x["scene"] for x in out]:
+            out.append({"scene": e["scene"], "title": _s(e.get("title"), 80)})
+    return out
+
+
 def clean_story(data):
     """The story document, keeping only known fields with sane types and sizes."""
     if not isinstance(data, dict):
@@ -194,7 +249,95 @@ def clean_story(data):
             names.add(v["name"])
             vars_.append(v)
     start = data.get("start") if data.get("start") in seen else (uniq[0]["id"] if uniq else None)
-    return {"v": 1, "settings": settings, "start": start, "chars": chars, "vars": vars_, "scenes": uniq}
+    out = {"v": 1, "settings": settings, "start": start, "chars": chars, "vars": vars_, "scenes": uniq}
+    # added 2026-12-26; a novel that doesn't use them keeps the document it always had
+    more = {"moods": _moods(data.get("moods")), "langs": _langs(data.get("langs")), "assets": _assets(data.get("assets")),
+            "episodes": [e for e in _episodes(data.get("episodes"), seen) if e["scene"] != start]}
+    out.update({k: v for k, v in more.items() if v})
+    if more["episodes"]:
+        settings["released"] = int(_num(st.get("released"), 1, len(more["episodes"]) + 1, 1))
+    return out
+
+
+def _leads(s):
+    """Every scene id this scene can lead to."""
+    out = [c.get("to") for c in s.get("choices") or []] + [s.get("next")]
+    out += [st.get(k) for st in s.get("steps") or [] for k in ("to", "win", "lose") if st.get("t") in ("jump", "game")]
+    return [x for x in out if x]
+
+
+def released_part(data):
+    """What readers may have: the novel up to its last released episode. The first scene of the next episode stays as an
+    empty "to be continued" card with the same id, so a save made there simply carries on when the episode is out.
+    Nothing else of a later episode leaves the server: no scenes, lines, translations, pictures or character names."""
+    eps = (data or {}).get("episodes") or []
+    n = int(((data or {}).get("settings") or {}).get("released") or 1)
+    later = eps[max(0, n - 1):]
+    if not later:
+        return data
+    by = {s["id"]: s for s in data.get("scenes") or []}
+    shut = {e["scene"]: eps.index(e) + 2 for e in later}
+    seen, todo, keep = set(), [data.get("start")], []
+    while todo:
+        sid = todo.pop()
+        if sid in seen or sid not in by:
+            continue
+        seen.add(sid)
+        if sid not in shut:
+            todo += _leads(by[sid])
+    for s in data["scenes"]:
+        if s["id"] in seen:
+            keep.append({"id": s["id"], "name": "To be continued", "x": s.get("x"), "y": s.get("y"), "note": "", "steps": [], "choices": [], "next": None,
+                         "ending": None, "timer": 0, "timeout": None, "tbc": shut[s["id"]]} if s["id"] in shut else s)
+    text = json.dumps(keep)
+    chars = []
+    for c in data.get("chars") or []:
+        if '"%s"' % c["id"] in text:
+            used = {st.get("pose") for s in keep for st in s["steps"] if c["id"] in (st.get("who"), st.get("char"))}
+            chars.append(dict(c, poses=[p for i, p in enumerate(c.get("poses") or []) if i == 0 or p.get("name") in used]))
+    out = dict(data, scenes=keep, chars=chars, vars=[dict(v, note="") for v in data.get("vars") or []], episodes=eps[:max(0, n - 1)])
+    ok = {s["id"] for s in keep if not s.get("tbc")}
+    cids = {c["id"] for c in chars}
+
+    def open_line(k):
+        head = k.split("/")
+        if head[0] == "char":
+            return head[1] in cids
+        return head[1] in {e["scene"] for e in out["episodes"]} if head[0] == "ep" else head[0] in ok or k == "credits"
+    if data.get("langs"):
+        out["langs"] = [dict(g, lines={k: v for k, v in g["lines"].items() if open_line(k)}) for g in data["langs"]]
+    if data.get("assets"):
+        whole = text + json.dumps(chars) + json.dumps(data.get("settings") or {})
+        out["assets"] = {k: v for k, v in data["assets"].items() if '"%s"' % k in whole}
+    out.pop("moods", None)
+    return out
+
+
+def public_doc(data):
+    """A published novel as it leaves the server: without the writer's own notes, and only the languages switched on."""
+    if not data:
+        return data
+    out = dict(data, vars=[dict(v, note="") for v in data.get("vars") or []])
+    out["scenes"] = [dict(s, note="", steps=[st if st.get("t") != "note" else {"t": "note", "k": st.get("k")} for st in s.get("steps") or []]) for s in data.get("scenes") or []]
+    if data.get("langs"):
+        out["langs"] = [g for g in data["langs"] if g.get("on")]
+    if data.get("assets"):
+        out["assets"] = {k: {f: x for f, x in v.items() if f != "note"} for k, v in data["assets"].items()}
+    return out
+
+
+def _norm(v):
+    if isinstance(v, dict):
+        return {k: _norm(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_norm(x) for x in v]
+    return int(v) if isinstance(v, float) and v.is_integer() else v
+
+
+def rev_of(data):
+    """A short fingerprint of a story document: the editor sends it back with every save, so work from another window
+    (or another person) is never overwritten without asking."""
+    return hashlib.sha1(json.dumps(_norm(data or {}), sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
 
 
 def story_stats(data):
@@ -233,6 +376,8 @@ def choice_counts(r):
     """stories.choice_counts (added 2026-11-20), guarded so the app works before the schema change is accepted."""
     try:
         return dict(r["choice_counts"] or {})
+    except tables.TransactionConflict:
+        raise   # Anvil runs the transaction again
     except Exception as e:  # column not created yet; log so a real read error is traceable
         print("choice_counts: %r" % (e,))
         return {}
@@ -244,6 +389,8 @@ def scene_counts(r):
     try:
         v = r["scene_counts"] or {}
         return {"r": dict(v.get("r") or {}), "l": dict(v.get("l") or {})}
+    except tables.TransactionConflict:
+        raise   # Anvil runs the transaction again
     except Exception as e:  # column not created yet; log so a real read error is traceable
         print("scene_counts: %r" % (e,))
         return {"r": {}, "l": {}}
@@ -253,14 +400,23 @@ def embed_counts(r):
     """{"starts", "endings"}: reads on other websites, kept under "e" in the same column as scene_counts."""
     try:
         v = (r["scene_counts"] or {}).get("e") or {}
+    except tables.TransactionConflict:
+        raise   # Anvil runs the transaction again
     except Exception as e:  # column not created yet
         print("embed_counts: %r" % (e,))
         v = {}
     return {k: int(v.get(k) or 0) for k in ("starts", "endings")}
 
 
-@tables.in_transaction
 def bump_embed(r, what):
+    _bump_embed(r.get_id(), what)
+
+
+@tables.in_transaction
+def _bump_embed(rid, what):
+    r = app_tables.stories.get_by_id(rid)   # read again inside: the caller's copy can be older than another reader's count
+    if r is None:
+        return
     counts = embed_counts(r)
     counts[what] += 1
     try:
@@ -276,6 +432,8 @@ def claude_info(r):
     working until the schema change is accepted."""
     try:
         return dict(r["claude"]) if r["claude"] else None
+    except tables.TransactionConflict:
+        raise   # Anvil runs the transaction again
     except Exception as e:  # column not created yet; log so a real read error is traceable
         print("claude_info: %r" % (e,))
         return None
@@ -296,11 +454,13 @@ def card(r, me=None):
     owner = r["owner"]
     return {"id": r.get_id(), "slug": r["slug"], "title": r["title"], "blurb": r["blurb"] or "", "genre": r["genre"] or "",
             "tags": r["tags"] or [], "rating": r["rating"] or "Everyone", "cover": r["cover"] or first_bg(data),
-            "author": C.name_of(owner), "author_bio": (owner["bio"] or "") if owner else "",
+            "author": C.public_name(owner), "author_bio": (owner["bio"] or "") if owner else "",
             "plays": int(r["plays"] or 0), "likes": int(r["likes"] or 0), "stats": st, "status": r["status"] or "draft",
             "orientation": ((data.get("settings") or {}).get("orientation")) or "portrait",
             "published_at": C.iso(r["published_at"]), "updated": C.iso(r["updated"]), "featured": bool(r["featured"]),
             "hidden": bool(r["hidden"]), "demo": bool(r["is_demo"]), "mine": me is not None and owner == me,
+            "episodes": {"out": len(data.get("episodes") or []) + 1} if (data.get("settings") or {}).get("released") else None,
+            "langs": [g["name"] for g in data.get("langs") or [] if g.get("on")],
             "claude": claude_info(r) if me is not None and owner == me else None}
 
 
@@ -331,7 +491,7 @@ def studio_home():
     out = []
     for r in rows:
         c = card(r, me)
-        c["changes"] = bool(r["published"]) and r["published"] != r["data"]
+        c["changes"] = bool(r["published"]) and r["published"] != released_part(r["data"])
         c["images"] = len(app_tables.images.search(story=r))
         out.append(c)
     totals = {"novels": len(out), "plays": sum(c["plays"] for c in out), "likes": sum(c["likes"] for c in out),
@@ -391,7 +551,6 @@ def import_twine(title, text, orientation="portrait"):
         print("import_twine: %r" % e)
         return C.fail("We couldn't read that Twine story. Try exporting it as Twee (Twine 2: Build -> Export as Twee).")
     data = clean_story(doc)
-    import json
     if len(json.dumps(data)) > MAX_JSON:
         return C.fail("This story is too big for one novel (over 900 KB of text). Split it in Twine first.")
     title = C.text(title, 80) or C.text(info.get("title"), 80) or "My Twine story"
@@ -415,26 +574,58 @@ def get_story(story_id):
         return C.fail("That novel doesn't exist, or it isn't yours.")
     imgs = app_tables.images.search(tables.order_by("created", ascending=False), story=r)
     c = card(r, me)
-    c["changes"] = bool(r["published"]) and r["published"] != r["data"]
+    c["changes"] = bool(r["published"]) and r["published"] != released_part(r["data"])
     from . import Sounds
     return C.ok(story=c, data=r["data"] or blank_story(), images=[_image(i) for i in imgs], sounds=Sounds.list_for(r),
                 limits=C.limits(r["owner"]), genres=GENRES, ratings=RATINGS, choice_counts=choice_counts(r), scene_counts=scene_counts(r), embed_counts=embed_counts(r),
-                ending_counts=r["ending_counts"] or {})
+                ending_counts=r["ending_counts"] or {}, rev=rev_of(r["data"] or blank_story()), followers=_followers(r))
+
+
+def _followers(r):
+    from . import Episodes
+    return Episodes.count(r)
+
+
+def _too_many_langs(r, data):
+    lim, had = C.limits(r["owner"]), len((r["data"] or {}).get("langs") or [])
+    n = len(data.get("langs") or [])
+    if n > lim["langs"] and n > had:
+        return "The %s plan has %s per novel besides the original%s." % (lim["label"], "one more language" if lim["langs"] == 1 else "%d languages" % lim["langs"],
+                                                                         "" if lim["plan"] == "pro" else ". Go Pro for up to 12")
+    return ""
 
 
 @anvil.server.callable(require_user=True)
-def save_story(story_id, data):
+def save_story(story_id, data, base=None):
+    """Save the whole document. base: the fingerprint (rev) this window loaded or saved last. When the stored novel has
+    another one, somebody saved in between: nothing is written and the answer carries conflict=True."""
     me = C.require_user()
     r = _owned(story_id, me)
     if r is None:
         return C.fail("That novel doesn't exist, or it isn't yours.")
     if not isinstance(data, dict):
         return C.fail("That story didn't arrive in one piece. Please try again.")
-    import json
     if len(json.dumps(data)) > MAX_JSON:
         return C.fail("This novel is too big to save (over 900 KB of text). Split it into two novels.")
-    data = _save_row(r, data)
-    return C.ok(updated=C.iso(r["updated"]), stats=r["stats"])
+    data = clean_story(data)
+    bad = _too_many_langs(r, data)
+    if bad:
+        return C.fail(bad)
+    return _save_checked(r.get_id(), data, story_stats(data), base if isinstance(base, str) else None)
+
+
+@tables.in_transaction
+def _save_checked(rid, data, stats, base):
+    r = app_tables.stories.get_by_id(rid)
+    if r is None:
+        return C.fail("That novel was deleted.")
+    new = rev_of(data)
+    if base is not None:
+        now = rev_of(r["data"] or blank_story())
+        if now not in (base, new):
+            return dict(C.fail("This novel was changed in another window since you opened it."), conflict=True)
+    r.update(data=data, stats=stats, updated=C.now())
+    return C.ok(updated=C.iso(r["updated"]), stats=stats, rev=new)
 
 
 @anvil.server.callable(require_user=True)
@@ -457,7 +648,7 @@ def update_story_meta(story_id, meta):
 
 
 @anvil.server.callable(require_user=True)
-def publish_story(story_id, visibility="public", data=None):
+def publish_story(story_id, visibility="public", data=None, base=None):
     """Freeze the current draft as what players see. visibility: public (in the library) or unlisted (link only)."""
     me = C.require_user()
     r = _owned(story_id, me)
@@ -468,7 +659,10 @@ def publish_story(story_id, visibility="public", data=None):
     if C.rate_limited("publish", 30, 3600):
         return C.fail("That's a lot of publishing in one hour. Please try again later.")
     if isinstance(data, dict):
-        _save_row(r, data)
+        res = save_story(story_id, data, base)
+        if not res.get("ok"):
+            return res
+        r = app_tables.stories.get_by_id(r.get_id())
     d = r["data"] or {}
     if not d.get("scenes"):
         return C.fail("Add at least one scene before publishing.")
@@ -477,8 +671,12 @@ def publish_story(story_id, visibility="public", data=None):
     if not r["genre"]:
         return C.fail("Pick a genre in Settings, so readers can find your novel.")
     now = C.now()
-    r.update(published=d, status=visibility, published_at=now, updated=now)
-    return C.ok(story=card(r, me))
+    r.update(published=released_part(d), status=visibility, published_at=now, updated=now)
+    from . import Jams
+    Jams.published(r)
+    from . import Episodes
+    Episodes.announce(r)
+    return C.ok(story=card(r, me), rev=rev_of(d))
 
 
 @anvil.server.callable(require_user=True)
@@ -507,7 +705,6 @@ def copy_story(r, me, title, data=None):
     """A new draft novel owned by `me` with r's details, pictures and sounds (each copied file gets its own key, and
     the copy's story points at the new keys). data: the story for the copy (default: r's own), written against r's
     file keys. The caller checks the plan's novel limit."""
-    import json
     now = C.now()
     text, cover = json.dumps(data if isinstance(data, dict) else (r["data"] or blank_story())), r["cover"] or ""
     imgs = list(app_tables.images.search(story=r))
@@ -534,6 +731,9 @@ def copy_story(r, me, title, data=None):
 def delete_story_rows(r):
     from . import BetaNotes
     BetaNotes.remove_for(r)
+    from . import Episodes, Jams
+    Episodes.remove_for(r)
+    Jams.remove_for(r)
     for t in (app_tables.likes, app_tables.reports, app_tables.images, app_tables.sounds):
         for x in t.search(story=r):
             x.delete()
@@ -568,14 +768,14 @@ def library(query=None, genre=None, sort="popular"):
     if genre in GENRES:
         rows = [r for r in rows if r["genre"] == genre]
     if q:
-        rows = [r for r in rows if q in " ".join([r["title"] or "", r["blurb"] or "", C.name_of(r["owner"]), " ".join(r["tags"] or []),
+        rows = [r for r in rows if q in " ".join([r["title"] or "", r["blurb"] or "", C.public_name(r["owner"]), " ".join(r["tags"] or []),
                                                     r["genre"] or ""]).lower()]
     if sort == "new":
         rows.sort(key=lambda r: C.iso(r["published_at"]) or "", reverse=True)
     elif sort == "liked":
         rows.sort(key=lambda r: (r["likes"] or 0), reverse=True)
     else:
-        rows.sort(key=lambda r: (r["plays"] or 0) + 6 * (r["likes"] or 0), reverse=True)
+        rows.sort(key=lambda r: ((r["plays"] or 0) + 6 * (r["likes"] or 0), bool(r["featured"]), C.iso(r["published_at"]) or ""), reverse=True)
     featured = [card(r, me) for r in _listed() if r["featured"]][:6] if not q and not genre else []
     return {"stories": [card(r, me) for r in rows[:60]], "total": len(rows), "featured": featured,
             "genres": [{"name": g, "count": counts.get(g, 0)} for g in GENRES]}
@@ -600,10 +800,12 @@ def get_play(slug, draft=False):
         data = r["published"] or (r["data"] if is_owner else None)
     if not data:
         return C.fail("This novel has nothing to play yet.")
-    liked = me is not None and app_tables.likes.get(user=me, story=r) is not None
+    liked = me is not None and len(app_tables.likes.search(user=me, story=r)) > 0
     c = card(r, me)
     c["can_edit"] = is_owner
     counts = {} if draft or (data.get("settings") or {}).get("choice_stats") is False else choice_counts(r)
+    if not draft:
+        data = public_doc(data)
     return C.ok(story=c, data=data, liked=liked, ending_counts=r["ending_counts"] or {}, choice_counts=counts, draft=bool(draft))
 
 
@@ -626,13 +828,35 @@ def record_play(slug, event, ending_id=None):
         return C.ok()
     getattr(anvil.server, "session")["played"] = (done + [key])[-200:]
     if event == "start":
-        r["plays"] = int(r["plays"] or 0) + 1
-    elif event == "ending" and isinstance(ending_id, str) and ID.match(ending_id):
-        counts = dict(r["ending_counts"] or {})
-        counts[ending_id] = int(counts.get(ending_id, 0)) + 1
-        r["ending_counts"] = counts
+        _bump(r.get_id(), "start")
+    elif event == "ending" and isinstance(ending_id, str) and any(x.get("id") == ending_id and x.get("ending") for x in (r["published"] or {}).get("scenes") or []):
+        _bump(r.get_id(), "ending", ending_id)
         _record_scene(r, slug, None)   # finished: this reader didn't stop halfway
     return C.ok()
+
+
+@tables.in_transaction
+def _bump(rid, what, key=None):
+    """One more play, ending or choice. The row is read again in here, so readers who finish at the same moment all count."""
+    r = app_tables.stories.get_by_id(rid)
+    if r is None:
+        return
+    if what == "start":
+        r["plays"] = int(r["plays"] or 0) + 1
+        return
+    if what == "ending":
+        counts = dict(r["ending_counts"] or {})
+        counts[key] = int(counts.get(key, 0)) + 1
+        r["ending_counts"] = counts
+        return
+    counts = choice_counts(r)
+    counts[key] = int(counts.get(key, 0)) + 1
+    try:
+        r["choice_counts"] = counts
+    except tables.TransactionConflict:
+        raise   # Anvil runs the transaction again
+    except Exception as e:  # the column arrives with the schema change
+        print("record_choice: %r" % e)
 
 
 def _record_scene(r, slug, scene_id):
@@ -650,14 +874,17 @@ def _record_scene(r, slug, scene_id):
     first = scene_id is not None and scene_id not in been
     if last == scene_id and not first:
         return C.ok()
-    _bump_scene(r, scene_id if first else None, last, scene_id)
+    _bump_scene(r.get_id(), scene_id if first else None, last, scene_id)
     walk[slug] = {"been": (been + ([scene_id] if first else []))[-400:], "last": scene_id}
     getattr(anvil.server, "session")["walk"] = dict(list(walk.items())[-6:])
     return C.ok()
 
 
 @tables.in_transaction
-def _bump_scene(r, reached, left, last):
+def _bump_scene(rid, reached, left, last):
+    r = app_tables.stories.get_by_id(rid)
+    if r is None:
+        return
     counts = scene_counts(r)
     if reached:
         counts["r"][reached] = int(counts["r"].get(reached, 0)) + 1
@@ -684,12 +911,7 @@ def _record_choice(r, slug, choice_id):
     if key in done or C.rate_limited("record_choice", 400, 3600):
         return C.ok()
     getattr(anvil.server, "session")["chose"] = (done + [key])[-600:]
-    counts = choice_counts(r)
-    counts[choice_id] = int(counts.get(choice_id, 0)) + 1
-    try:
-        r["choice_counts"] = counts
-    except Exception as e:  # the column arrives with the schema change
-        print("record_choice: %r" % e)
+    _bump(r.get_id(), "choice", choice_id)
     return C.ok()
 
 
@@ -699,14 +921,23 @@ def toggle_like(slug):
     r = app_tables.stories.get(slug=slug) if isinstance(slug, str) else None
     if r is None or (r["status"] not in ("public", "unlisted") and r["owner"] != me):
         return C.fail("This novel isn't available.")
-    row = app_tables.likes.get(user=me, story=r)
-    if row is None:
+    return _like(r.get_id(), me)
+
+
+@tables.in_transaction
+def _like(rid, me):
+    r = app_tables.stories.get_by_id(rid)
+    if r is None:
+        return C.fail("This novel isn't available.")
+    rows = list(app_tables.likes.search(user=me, story=r))
+    if not rows:
         app_tables.likes.add_row(user=me, story=r, created=C.now(), is_demo=False)
         r["likes"] = int(r["likes"] or 0) + 1
     else:
-        row.delete()
-        r["likes"] = max(0, int(r["likes"] or 0) - 1)
-    return C.ok(liked=row is None, likes=int(r["likes"] or 0))
+        for x in rows:   # more than one only from before 2026-12-26: two quick taps both counted
+            x.delete()
+        r["likes"] = max(0, int(r["likes"] or 0) - len(rows))
+    return C.ok(liked=not rows, likes=int(r["likes"] or 0))
 
 
 @anvil.server.callable

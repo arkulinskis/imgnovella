@@ -32,6 +32,11 @@ The format, line by line (the full rules with examples are in GUIDE):
     -> s_next                                  "then go to" when the scene has no choices
     !timer secs=10 pick=c_wait                 readers have 10 seconds to choose, then the choice with id c_wait is picked
     !ending kind=good title="Together" text="..."
+    !mood name=happy                           an expression the whole novel uses (every character should have it)
+    !episode scene=s_ch2 title="Two"           the scene where the next episode begins
+    !credit file=i0a1b... by="Ana" lic=ccby src="https://..."   where a picture or sound came from
+    !lang code=fr name="Francais" on=true      a translation, then one !tr line per text:
+    !tr lang=fr at=s_start from="Hello!" to="Bonjour !"
 """
 import json
 import re
@@ -107,6 +112,100 @@ def _effects_text(lst):
     return "; ".join(out)
 
 
+def fingerprint(text):
+    """A short fingerprint of an original line, kept next to its translation: when it no longer fits, the line was changed.
+    Same as NVL.fp in nv-lines.js (FNV-1a over UTF-16 units)."""
+    h, raw = 0x811C9DC5, str(text or "").encode("utf-16-le", "surrogatepass")
+    for i in range(0, len(raw), 2):
+        h = ((h ^ (raw[i] | raw[i + 1] << 8)) * 0x01000193) & 0xFFFFFFFF
+    return "%08x" % h
+
+
+def units(data):
+    """Every text a reader sees, in reading order of the document: [(key, where, text)]. where = scene id, "char", "ep" or
+    "credits". Same keys as NVL.units in nv-lines.js."""
+    out = []
+
+    def add(key, where, text):
+        if str(text or "").strip():
+            out.append((key, where, str(text)))
+    for s in data.get("scenes") or []:
+        sid = s["id"]
+        for st in s.get("steps") or []:
+            base = "%s/%s" % (sid, st.get("k"))
+            if st.get("k"):
+                if st["t"] == "say":
+                    add(base, sid, st.get("text"))
+                elif st["t"] == "card":
+                    add(base + "/t", sid, st.get("title"))
+                    add(base + "/s", sid, st.get("sub"))
+                elif st["t"] == "input":
+                    add(base + "/p", sid, st.get("prompt"))
+                elif st["t"] == "game":
+                    add(base + "/t", sid, st.get("title"))
+                    add(base + "/p", sid, st.get("prompt"))
+        for c in s.get("choices") or []:
+            add("%s/c/%s" % (sid, c.get("id")), sid, c.get("text"))
+            add("%s/c/%s/h" % (sid, c.get("id")), sid, c.get("hint"))
+        if s.get("ending"):
+            add(sid + "/e/t", sid, s["ending"].get("title"))
+            add(sid + "/e/x", sid, s["ending"].get("text"))
+    for c in data.get("chars") or []:
+        add("char/" + c["id"], "char", c.get("name"))
+    for e in data.get("episodes") or []:
+        add("ep/" + e["scene"], "ep", e.get("title"))
+    add("credits", "credits", (data.get("settings") or {}).get("credits"))
+    return out
+
+
+def _tr_lines(data):
+    out, us = [], units(data)
+    for g in data.get("langs") or []:
+        out.append("")
+        out.append("!lang " + attrs({k: g.get(k) for k in ("code", "name", "title", "on")}, ("code", "name", "title", "on")))
+        nth = {}
+        for key, where, text in us:
+            nth[(where, text)] = n = nth.get((where, text), 0) + 1
+            v = (g.get("lines") or {}).get(key)
+            if v:
+                out.append("!tr " + " ".join("%s=%s" % (k, json.dumps(x, ensure_ascii=False) if k in ("from", "to") else val(x)) for k, x in (
+                    ("lang", g["code"]), ("at", where), ("n", n if n > 1 else None), ("old", True if v[1] != fingerprint(text) else None), ("from", text), ("to", v[0])) if x is not None))
+    return out
+
+
+def _place_tr(data, trs):
+    """!tr lines -> langs[].lines. Steps need keys for that; they get x1, x2, ... where the script has none."""
+    if not data["langs"]:
+        return []
+    for s in data["scenes"]:
+        have = {st.get("k") for st in s["steps"]}
+        n = 0
+        for st in s["steps"]:
+            while not st.get("k"):
+                n += 1
+                if "x%d" % n not in have:
+                    st["k"] = "x%d" % n
+        for i, c in enumerate(s["choices"]):
+            c.setdefault("id", "cx%d_%d" % (data["scenes"].index(s), i))
+    at, any_ = {}, {}
+    for key, where, text in units(data):
+        at.setdefault((where, text), []).append(key)
+        any_.setdefault(text, []).append(key)
+    by, lost = {g["code"]: g for g in data["langs"]}, []
+    for n, kv in trs:
+        g, text = by.get(kv.get("lang")), str(kv.get("from") or "")
+        if g is None:
+            lost.append("line %d: !tr lang=%s: write its !lang line first" % (n, kv.get("lang")))
+            continue
+        keys = at.get((str(kv.get("at") or ""), text)) or any_.get(text) or []
+        if kv.get("n") and len(keys) >= int(kv["n"]):
+            keys = [keys[int(kv["n"]) - 1]]
+        for i, k in enumerate(keys):   # the same words twice share their translation, unless one has its own !tr
+            if i == 0 or k not in g["lines"]:
+                g["lines"][k] = [str(kv.get("to") or ""), "" if kv.get("old") is True else fingerprint(text)]
+    return lost
+
+
 def step_line(st):
     t = st.get("t")
     cond = st.get("if") or ""
@@ -156,6 +255,12 @@ def to_script(data, meta=None, assets=None):
         out.append("!char " + attrs({"id": c.get("id"), "name": c.get("name"), "color": c.get("color"), "voice": c.get("voice")}, ("id", "name", "color", "voice")))
         for p in c.get("poses") or []:
             out.append("!pose " + attrs({"char": c.get("id"), "name": p.get("name"), "img": p.get("img")}, ("char", "name", "img")))
+    for m_ in data.get("moods") or []:
+        out.append("!mood name=%s" % val(m_))
+    for k in sorted(data.get("assets") or {}):
+        out.append("!credit " + attrs(dict(data["assets"][k], file=k), ("file", "by", "lic", "src", "note")))
+    for e in data.get("episodes") or []:
+        out.append("!episode " + attrs({"scene": e.get("scene"), "title": e.get("title")}, ("scene", "title")))
     for v in data.get("vars") or []:
         out.append("!var " + attrs({"name": v.get("name"), "type": v.get("type"), "init": v.get("init"), "note": v.get("note")},
                                    ("name", "type", "init", "note")))
@@ -181,7 +286,7 @@ def to_script(data, meta=None, assets=None):
         e = sc.get("ending")
         if e:
             out.append("!ending " + attrs({"kind": e.get("kind"), "title": e.get("title"), "text": e.get("text")}, ("kind", "title", "text")))
-    return "\n".join(out) + "\n"
+    return "\n".join(out + _tr_lines(data)) + "\n"
 
 
 # ============================================================================================== reading
@@ -292,6 +397,8 @@ def parse(text):
     chars: dict = {}
     scene: dict = {}
     in_scene = False
+    extra: dict = {"moods": [], "langs": [], "assets": {}, "episodes": []}
+    trs: list = []
     for n, raw in enumerate(str(text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1):
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -347,8 +454,24 @@ def parse(text):
                         scene["timeout"] = kv.get("pick") or kv.get("to")
                     else:
                         scene["ending"] = {"kind": kv.get("kind") or "good", "title": kv.get("title") or "The End", "text": kv.get("text") or ""}
+                elif kind == "mood":
+                    extra["moods"].append(str(kv.get("name") or (pos[0] if pos else "")))
+                elif kind == "episode":
+                    extra["episodes"].append({"scene": str(kv.get("scene") or (pos[0] if pos else "")), "title": str(kv.get("title") or "")})
+                elif kind == "credit":
+                    if not kv.get("file"):
+                        raise _Err("!credit needs file=")
+                    extra["assets"][str(kv["file"])] = {k: v for k, v in kv.items() if k != "file"}
+                elif kind == "lang":
+                    if not kv.get("code"):
+                        raise _Err("!lang needs code= (like code=fr name=\"Français\")")
+                    extra["langs"].append({"code": str(kv["code"]), "name": str(kv.get("name") or kv["code"]), "title": str(kv.get("title") or ""), "on": kv.get("on") is True, "lines": {}})
+                elif kind == "tr":
+                    if kv.get("from") is None or kv.get("to") is None:
+                        raise _Err("!tr needs from=\"the original\" and to=\"the translation\"")
+                    trs.append((n, kv))
                 else:
-                    raise _Err("unknown line !%s (known: !story !meta !settings !char !pose !var !timer !ending)" % kind)
+                    raise _Err("unknown line !%s (known: !story !meta !settings !char !pose !var !timer !ending !mood !episode !credit !lang !tr)" % kind)
                 continue
             if not in_scene:
                 raise _Err("this line must come inside a scene: start one with == s_id \"Scene name\"")
@@ -405,6 +528,8 @@ def parse(text):
     if not data["scenes"] and not errors:
         errors.append("there are no scenes (a scene starts with a line like == s_start \"Opening\")")
     _place(data["scenes"])
+    errors += _place_tr(dict(data, **extra), trs)
+    data.update({k: v for k, v in extra.items() if v})
     return data, meta, errors
 
 
@@ -553,6 +678,13 @@ def check(data, assets=None):
             add("warn", "%s is an ending but also has choices or ->: readers will never see the ending." % where, sid)
         if not leaves:
             add("error", "%s is a dead end: give it choices, -> scene_id or !ending." % where, sid)
+    for m in data.get("moods") or []:
+        lack = [str(c.get("name")) for c in chars.values() if c.get("poses") and m not in [p.get("name") for p in c["poses"]]]
+        if lack:
+            add("warn", "The expression %s is missing for %s." % (m, ", ".join(lack)))
+    for e in data.get("episodes") or []:
+        if e.get("scene") not in ids:
+            add("error", "!episode scene=%s is not a scene." % e.get("scene"))
     # what can be reached from the start
     by = {s.get("id"): s for s in scenes}
     seen, todo = set(), [data.get("start")]
@@ -648,6 +780,13 @@ def summarize(old, new):
         out.append("Variables removed: %s" % ", ".join(sorted(va - vb)))
     if games_a != games_b:
         out.append("Mini-games: %d before, %d now" % (games_a, games_b))
+    if len(old.get("episodes") or []) != len(new.get("episodes") or []):
+        out.append("Episodes: %d before, %d now" % (len(old.get("episodes") or []) + 1, len(new.get("episodes") or []) + 1))
+    tr_a = {g["code"]: g.get("lines") or {} for g in old.get("langs") or []}
+    for g in new.get("langs") or []:
+        n = len([k for k, v in (g.get("lines") or {}).items() if (tr_a.get(g["code"]) or {}).get(k, [None])[0] != v[0]])
+        if n:
+            out.append("%s: %d lines translated or changed" % (g.get("name") or g["code"], n))
     if (old.get("settings") or {}) != (new.get("settings") or {}):
         out.append("Settings changed")
     if old.get("start") != new.get("start") and old.get("start"):
@@ -732,6 +871,25 @@ mira [happy]: Hi, [player]! You came.
   + (add), - (subtract), = (set to) or toggle (flip a flag), id=... (keep existing ids).
 - An ending: `!ending kind=good title="Together" text="One line about how it ends."`
   kinds: true, good, neutral, bad, secret. An ending scene has no choices and no ->.
+
+## Expressions, episodes, credits, languages (all optional)
+```
+!mood name=happy
+!episode scene=s_ch2 title="The second night"
+!credit file=i0a1b2c3d4e5f by="Ana Silva" lic=ccby src="https://example.com/park"
+!lang code=fr name="Français" title="Nuit des lanternes" on=true
+!tr lang=fr at=s_start from="Hi, [player]! You came." to="Salut, [player] ! Tu es venu."
+```
+- !mood lines name the expressions the whole novel uses. Give every character a !pose for each, and switch them with
+  `who [mood]: text`. An expression somebody has no !pose for shows their first picture, and the checker warns.
+- !episode marks the scene where the next episode begins; settings released=N is how many are out. Don't change released.
+- !credit says where a file came from (lic: own, commission, cc0, ccby, ccbysa, ccbynd, ccbync, paid, ai, other). Never invent one.
+- To translate: write one !lang line, then a !tr line for EVERY text readers see: lines, choices, hints, cards, questions,
+  mini-game titles, ending titles and texts (at=<scene id>), character names (at=char), episode titles (at=ep), credits
+  (at=credits). from= must be the original text exactly; keep [variables], {if ...} and {w=1} marks as they are in to=.
+  Keep to= about as long as from=: long lines can overflow the text box. If the same words appear twice in a scene and
+  need different translations, add n=2 for the second. old=true marks a translation whose original changed: redo it and drop old.
+- Changing an original line? Its !tr line must get the new from= (and usually a new to=).
 
 ## Conditions
 Variables, numbers, "text", true/false, == != < > <= >=, + - * /, and, or, not, brackets, and three functions:

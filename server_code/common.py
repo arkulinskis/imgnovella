@@ -12,6 +12,7 @@ import re
 import anvil.server
 import anvil.users
 from anvil.tables import app_tables
+import anvil.tables as tables
 
 
 def now():
@@ -77,12 +78,20 @@ def name_of(user):
     return user["display_name"] or (user["email"] or "Someone").split("@")[0].capitalize()
 
 
+def public_name(user):
+    """The name OTHER people see. Only a name the person typed: never one made from their e-mail address."""
+    typed = (user["display_name"] or "").strip() if user is not None else ""
+    return typed or "An ImgNovella creator"
+
+
 def row_by_id(table, row_id):
     """get_by_id that returns None for a missing or malformed id (ids come from the browser)."""
     if not isinstance(row_id, str) or not row_id:
         return None
     try:
         return table.get_by_id(row_id)
+    except tables.TransactionConflict:
+        raise   # inside a transaction: Anvil runs it again
     except Exception:
         return None
 
@@ -119,9 +128,9 @@ def set_setting(key, value):
 # (lifetime_config.py): one offer, one set of limits. Keep in step with Pages/Pro and lifetime_config.PAID.
 PLANS = {
     "free": {"label": "Free", "long": 600, "short": 400, "max_kb": 600, "novels": 5, "images": 40, "branding": True,
-             "sound_kb": 1024, "sounds": 10, "beta_links": 1, "beta_notes": 60},
+             "sound_kb": 1024, "sounds": 10, "beta_links": 1, "beta_notes": 60, "langs": 1, "trailer": False},
     "pro": {"label": "Pro", "long": 1800, "short": 1200, "max_kb": 2500, "novels": 100, "images": 300, "branding": False,
-            "sound_kb": 4096, "sounds": 60, "beta_links": 100, "beta_notes": 2000},
+            "sound_kb": 4096, "sounds": 60, "beta_links": 100, "beta_notes": 2000, "langs": 12, "trailer": True},
 }
 
 
