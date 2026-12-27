@@ -43,7 +43,7 @@
     await UI.api('publish_story', id, 'unlisted', D, st.rev);
     const jam = (await UI.api('jam_create', 'Rainy weekend jam', 'A door that should be closed', null)).jam.code;
     const at = '#edit/' + encodeURIComponent(id) + '/';
-    window.SEED = { studio: '#studio', map: at + 'map', write: at + 'write', routes: at + 'routes', notes: at + 'notes', text: at + 'text', cast: at + 'cast', release: at + 'release', jam: '#jam/' + jam, jams: '#jam', settings: at + 'settings', beta: '#beta/' + token, play: '#play/' + slug, own: slug, id: id };
+    window.SEED = { studio: '#studio', map: at + 'map', write: at + 'write/' + encodeURIComponent(src.start), routes: at + 'routes', notes: at + 'notes', text: at + 'text', cast: at + 'cast', release: at + 'release', jam: '#jam/' + jam, jams: '#jam', settings: at + 'settings', beta: '#beta/' + token, play: '#play/' + slug, own: slug, id: id };
     return window.SEED;
   } catch (e) {
     return { error: String(e && e.message || e) };
