@@ -239,4 +239,5 @@ def _progress(link_id, reader, vals):
     if rows:
         rows[0].update(**vals)
     elif len(app_tables.beta_reads.search(story=link["story"])) < 500:
-        app_tables.beta_reads.add_row(**dict({"finished": False, "ending": ""}, story=link["story"], reader=reader, started=C.now(), **vals))
+        row = app_tables.beta_reads.add_row(story=link["story"], reader=reader, started=C.now(), finished=False, ending="")
+        row.update(**vals)

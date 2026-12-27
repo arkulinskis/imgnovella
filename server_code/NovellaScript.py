@@ -258,7 +258,7 @@ def to_script(data, meta=None, assets=None):
     for m_ in data.get("moods") or []:
         out.append("!mood name=%s" % val(m_))
     for k in sorted(data.get("assets") or {}):
-        out.append("!credit " + attrs(dict(data["assets"][k], file=k), ("file", "by", "lic", "src", "note")))
+        out.append("!credit " + attrs(dict(data["assets"][k], file=k), ("file", "name", "by", "lic", "src", "note")))
     for e in data.get("episodes") or []:
         out.append("!episode " + attrs({"scene": e.get("scene"), "title": e.get("title")}, ("scene", "title")))
     for v in data.get("vars") or []:

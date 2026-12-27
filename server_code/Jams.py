@@ -161,6 +161,8 @@ def jam_join(code, starter, title, genre):
 def _enter(jid, me):
     """Take this person's seat. Every join writes the jam's own row, so two taps at once can't make two entries."""
     j = app_tables.jams.get_by_id(jid)
+    if j is None:
+        return None
     rows = list(app_tables.jam_entries.search(jam=j, user=me))
     if rows:
         return rows[0]

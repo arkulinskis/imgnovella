@@ -209,8 +209,8 @@ def _assets(d):
     out = {}
     for k, v in list((d if isinstance(d, dict) else {}).items())[:500]:
         if isinstance(k, str) and ASSET.match(k) and isinstance(v, dict):
-            e = {"by": _s(v.get("by"), 80), "lic": v.get("lic") if v.get("lic") in LICENCES else "", "src": _web(v.get("src")), "note": _s(v.get("note"), 160)}
-            if any(e.values()):
+            e = {"by": _s(v.get("by"), 80), "lic": v.get("lic") if v.get("lic") in LICENCES else "", "src": _web(v.get("src")), "note": _s(v.get("note"), 160), "name": _s(v.get("name"), 60)}
+            if any(e[f] for f in ("by", "lic", "src", "note")):
                 out[k] = e
     return out
 
@@ -295,7 +295,8 @@ def released_part(data):
         if '"%s"' % c["id"] in text:
             used = {st.get("pose") for s in keep for st in s["steps"] if c["id"] in (st.get("who"), st.get("char"))}
             chars.append(dict(c, poses=[p for i, p in enumerate(c.get("poses") or []) if i == 0 or p.get("name") in used]))
-    out = dict(data, scenes=keep, chars=chars, vars=[dict(v, note="") for v in data.get("vars") or []], episodes=eps[:max(0, n - 1)])
+    out = {}
+    out.update(data, scenes=keep, chars=chars, vars=[dict(v, note="") for v in data.get("vars") or []], episodes=eps[:max(0, n - 1)])
     ok = {s["id"] for s in keep if not s.get("tbc")}
     cids = {c["id"] for c in chars}
 
@@ -317,7 +318,8 @@ def public_doc(data):
     """A published novel as it leaves the server: without the writer's own notes, and only the languages switched on."""
     if not data:
         return data
-    out = dict(data, vars=[dict(v, note="") for v in data.get("vars") or []])
+    out = {}
+    out.update(data, vars=[dict(v, note="") for v in data.get("vars") or []])
     out["scenes"] = [dict(s, note="", steps=[st if st.get("t") != "note" else {"t": "note", "k": st.get("k")} for st in s.get("steps") or []]) for s in data.get("scenes") or []]
     if data.get("langs"):
         out["langs"] = [g for g in data["langs"] if g.get("on")]
@@ -474,12 +476,6 @@ def blank_story():
                     "steps": [{"t": "bg", "img": "demo:bg-sakura-park", "fx": "fade", "k": "a1"},
                               {"t": "say", "text": "This is where your story begins. Click a line to edit it.", "k": "a2"}],
                     "choices": [], "next": None, "ending": None}]})
-
-
-def _save_row(r, data):
-    data = clean_story(data)
-    r.update(data=data, stats=story_stats(data), updated=C.now())
-    return data
 
 
 # ----------------------------------------------------------------------------------------------- the studio
@@ -662,7 +658,9 @@ def publish_story(story_id, visibility="public", data=None, base=None):
         res = save_story(story_id, data, base)
         if not res.get("ok"):
             return res
-        r = app_tables.stories.get_by_id(r.get_id())
+        r = _owned(story_id, me)
+        if r is None:
+            return C.fail("That novel doesn't exist, or it isn't yours.")
     d = r["data"] or {}
     if not d.get("scenes"):
         return C.fail("Add at least one scene before publishing.")

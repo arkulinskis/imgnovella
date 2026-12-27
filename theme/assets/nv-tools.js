@@ -359,7 +359,7 @@
       var html = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' +
         '<title>' + title + '</title>\n<meta name="description" content="' + UI.esc(meta.blurb || '') + '">\n<meta name="generator" content="ImgNovella">\n' +
         '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n' +
-        '<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">\n' +
+        '<link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Baloo+2:wght@700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">\n' +
         '<sty' + 'le>html,body{margin:0;height:100%;background:#120d1a;overflow:hidden}#nv{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}</sty' + 'le>\n' +
         '</head>\n<body>\n<div id="nv"></div>\n<script>\n' +
         '/* ' + remark(meta.title || 'A visual novel') + ' by ' + remark(meta.author || 'its author') + '. ' + remark(opts.license || '') + ' */\n' +

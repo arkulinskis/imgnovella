@@ -718,9 +718,75 @@ function NovellaRuntime() {
   };
   RT.hush = function () { if (RT.canSpeak() && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) window.speechSynthesis.cancel(); };
 
+  /* ================================================================== languages: story.langs = [{code, name, title, on, lines: {key: [text, print]}}].
+     A copy of the story with every translated text in place; what has no translation stays in the original. Keys: see
+     NVL.units (nv-lines.js). */
+  RT.localize = function (story, code) {
+    var g = (story.langs || []).filter(function (x) { return x.code === code; })[0];
+    if (!g) return story;
+    var L = g.lines || {}, out = Object.assign({}, story);
+    function t(key, now) { return Object.prototype.hasOwnProperty.call(L, key) && L[key][0] ? L[key][0] : now; }
+    out.scenes = (story.scenes || []).map(function (s) {
+      var c = Object.assign({}, s), id = s.id + '/';
+      c.steps = (s.steps || []).map(function (x) {
+        if (!x.k) return x;
+        var k = id + x.k;
+        if (x.t === 'say') return Object.assign({}, x, { text: t(k, x.text) });
+        if (x.t === 'card') return Object.assign({}, x, { title: t(k + '/t', x.title), sub: t(k + '/s', x.sub) });
+        if (x.t === 'input') return Object.assign({}, x, { prompt: t(k + '/p', x.prompt) });
+        if (x.t === 'game') return Object.assign({}, x, { title: t(k + '/t', x.title), prompt: t(k + '/p', x.prompt) });
+        return x;
+      });
+      c.choices = (s.choices || []).map(function (o) { return Object.assign({}, o, { text: t(id + 'c/' + o.id, o.text), hint: t(id + 'c/' + o.id + '/h', o.hint) }); });
+      if (s.ending) c.ending = Object.assign({}, s.ending, { title: t(id + 'e/t', s.ending.title), text: t(id + 'e/x', s.ending.text) });
+      return c;
+    });
+    out.chars = (story.chars || []).map(function (c) { return Object.assign({}, c, { name: t('char/' + c.id, c.name) }); });
+    out.episodes = (story.episodes || []).map(function (e) { return Object.assign({}, e, { title: t('ep/' + e.scene, e.title) }); });
+    if (story.settings) out.settings = Object.assign({}, story.settings, { credits: t('credits', story.settings.credits) });
+    return out;
+  };
+
+  /* ================================================================== credits: made from where each file came from (story.assets,
+     filled in by the writer) and from what is built in. [{title, rows: [{text, by, lic, src}]}] */
+  var LICENCES = { own: 'made by the author', commission: 'commissioned for this novel', cc0: 'CC0, public domain', ccby: 'CC BY 4.0', ccbysa: 'CC BY-SA 4.0', ccbynd: 'CC BY-ND 4.0',
+    ccbync: 'CC BY-NC 4.0', paid: 'licensed', ai: 'made with an AI tool', other: '' };
+  RT.LICENCES = LICENCES;
+  RT.filesOf = function (story) {
+    var pics = {}, snds = {}, S = story.settings || {};
+    if (S.title_img) pics[S.title_img] = 1;
+    if (S.title_music) snds[S.title_music] = 1;
+    (story.scenes || []).forEach(function (s) { (s.steps || []).forEach(function (x) {
+      if ((x.t === 'bg' || x.t === 'cg') && x.img) pics[x.img] = 1;
+      if (x.t === 'music' && x.track) snds[x.track] = 1;
+      if (x.t === 'sfx' && x.name) snds[x.name] = 1;
+    }); });
+    (story.chars || []).forEach(function (c) { (c.poses || []).forEach(function (p) { if (p.img) pics[p.img] = 1; }); });
+    return { pics: Object.keys(pics), sounds: Object.keys(snds) };
+  };
+  RT.credits = function (story) {
+    var f = RT.filesOf(story), A = story.assets || {}, out = [];
+    function group(title, keys, own) {
+      var rows = [], seen = {};
+      keys.filter(function (k) { return A[k] && (A[k].by || A[k].lic); }).forEach(function (k) {
+        var a = A[k], id = [a.by, a.lic, a.src].join('|');
+        if (seen[id]) { seen[id].n++; if (a.name) seen[id].names.push(a.name); return; }
+        rows.push(seen[id] = { n: 1, names: a.name ? [a.name] : [], by: a.by || '', lic: LICENCES[a.lic] || '', src: a.src || '' });
+      });
+      if (own) rows.push(own);
+      if (rows.length) out.push({ title: title, rows: rows });
+    }
+    var art = f.pics.filter(function (k) { return k.indexOf('demo:') === 0; }).length, built = f.sounds.filter(function (k) { return TRACKS[k] || SFX[k]; }).length;
+    group('Pictures', f.pics.filter(function (k) { return k.indexOf('demo:') !== 0; }), art ? { n: art, names: ['Starter art'], by: 'ImgNovella', lic: 'drawn for ImgNovella novels', src: '' } : null);
+    group('Music and sounds', f.sounds.filter(function (k) { return !TRACKS[k] && !SFX[k]; }), built ? { n: built, names: ['Built-in music and effects'], by: 'the ImgNovella player', lic: 'played live, no recordings', src: '' } : null);
+    out.push({ title: 'Reading font', rows: [{ n: 1, names: ['Andika'], by: 'SIL Global', lic: 'SIL Open Font License 1.1', src: 'https://software.sil.org/andika/' }] });
+    return out;
+  };
+
   RT.mount = function (host, story, opts) {
     opts = opts || {};
     story = story || {};
+    var original = story, tongues = (story.langs || []).filter(function (g) { return g.on || opts.allLangs; });
     var S = story.settings || {}, scenes = {}, chars = {}, varsDef = story.vars || [];
     (story.scenes || []).forEach(function (s) { scenes[s.id] = s; });
     (story.chars || []).forEach(function (c) { chars[c.id] = c; });
@@ -732,17 +798,36 @@ function NovellaRuntime() {
     var saves = store(key + ':saves') || { slots: [] };
     function persist() { store(key, P); }
     function persistSaves() { store(key + ':saves', saves); }
+    function tongue() { return tongues.filter(function (g) { return g.code === P.prefs.lang; })[0] || null; }
+    function translate() {
+      story = tongue() ? RT.localize(original, P.prefs.lang) : original;
+      S = story.settings || {}; scenes = {}; chars = {}; lang = '';
+      (story.scenes || []).forEach(function (s) { scenes[s.id] = s; });
+      (story.chars || []).forEach(function (c) { chars[c.id] = c; });
+    }
+    if (opts.lang) P.prefs.lang = opts.lang;
+    if (tongue()) translate();
+    function calm() { return P.prefs.calm !== false; }   // no flashing: on for every novel until the reader wants the full effects
     Audio.volume({ music: P.prefs.music, sfx: P.prefs.sfx });
     var resolve = opts.resolve || function (k) { return k; };
     var gameRun = null;
     function aud(k) { return k && !TRACKS[k] && !SFX[k] ? resolve(k) : ''; }
     var st = null, back = [], gen = 0, typing = null, mode = { auto: false, skip: false, ctrl: false }, autoT = null, waitT = null, timerT = null, destroyed = false;
     if (RT.canSpeak()) window.speechSynthesis.getVoices();   // browsers load the list late: ask early
-    var talking = null, lang = '';   // talking: the line being read aloud {then: what waits for its end}
+    var talking = null, lang = '', flashed = -9999;   // talking: the line being read aloud {then: what waits for its end}
 
     /* ---------------- DOM */
     var root = document.createElement('div');
-    root.className = 'nvp nvp-tb-' + (S.textbox || 'sakura') + ' nvp-font-' + (S.font || 'rounded') + (portrait ? ' nvp-portrait' : ' nvp-landscape') + ' nvp-size-' + (P.prefs.size || 'm');
+    root.className = 'nvp nvp-tb-' + (S.textbox || 'sakura') + ' nvp-font-' + (S.font || 'rounded') + (portrait ? ' nvp-portrait' : ' nvp-landscape');
+    function looks() {
+      var p = P.prefs, c = root.classList;
+      ['s', 'm', 'l', 'xl'].forEach(function (z) { c.toggle('nvp-size-' + z, (p.size || 'm') === z); });
+      c.toggle('nvp-contrast', p.contrast === true); c.toggle('nvp-easy', p.face === 'easy'); c.toggle('nvp-calm', calm()); c.toggle('nvp-still', p.still === true);
+      if (tongue()) root.lang = p.lang; else root.removeAttribute('lang');
+    }
+    looks();
+    root.setAttribute('role', 'region');
+    root.setAttribute('aria-label', 'Visual novel player. Space for the next line, Escape for the menu.');
     root.style.setProperty('--acc', S.accent || '#ff4f8b');
     root.style.setProperty('--acc-ink', inkFor(S.accent || '#ff4f8b'));
     root.tabIndex = 0;
@@ -750,8 +835,9 @@ function NovellaRuntime() {
       '<div class="nvp-bg"><img alt="" data-bga><img alt="" data-bgb></div>' +
       '<div class="nvp-chars" data-chars></div>' +
       '<div class="nvp-cg" data-cg><img alt=""></div>' +
-      '<div class="nvp-box" data-box hidden><div class="nvp-name" data-name></div><div class="nvp-text" data-text></div><div class="nvp-ctc" data-ctc></div></div>' +
-      '<div class="nvp-choices" data-choices hidden></div>' +
+      '<div class="nvp-box" data-box hidden><div class="nvp-name" data-name></div><div class="nvp-text" data-text aria-hidden="true"></div><div class="nvp-ctc" data-ctc></div></div>' +
+      '<p class="nvp-say" aria-live="polite" data-say></p>' +
+      '<div class="nvp-choices" data-choices role="group" aria-label="Your choice" hidden></div>' +
       '<div class="nvp-timer" data-timer hidden><i></i></div>' +
       '<div class="nvp-game" data-game hidden></div>' +
       '<div class="nvp-veil" data-veil></div>' +
@@ -760,8 +846,8 @@ function NovellaRuntime() {
         '<button type="button" data-q="back" title="Back (Backspace)">Back</button><button type="button" data-q="log" title="History (H)">Log</button>' +
         '<button type="button" data-q="auto" title="Auto (A)">Auto</button><button type="button" data-q="skip" title="Skip (S, or hold Ctrl)">Skip</button>' +
         '<button type="button" data-q="save">Save</button><button type="button" data-q="load">Load</button><button type="button" data-q="menu" title="Menu (Esc)">Menu</button></div>' +
-      '<div class="nvp-screen" data-screen hidden></div>' +
-      '<div class="nvp-toast" data-toast></div>' +
+      '<div class="nvp-screen" data-screen role="dialog" aria-label="Menu" hidden></div>' +
+      '<div class="nvp-toast" data-toast role="status"></div>' +
       '</div>';
     host.innerHTML = '';
     host.appendChild(root);
@@ -884,6 +970,7 @@ function NovellaRuntime() {
     }
     /* read aloud (P.prefs.voice): one line at a time; the next line, a menu or leaving stops it */
     function language() {
+      if (tongue()) return P.prefs.lang.split('-')[0];
       if (!lang) {
         var all = [];
         (story.scenes || []).forEach(function (s) { (s.steps || []).forEach(function (x) { if (x.t === 'say' && all.length < 400) all.push(x.text || ''); }); });
@@ -926,6 +1013,7 @@ function NovellaRuntime() {
         if (my !== gen || destroyed) return;
         var sc = scene();
         if (!sc) { finish(null); return; }
+        if (sc.tbc) { waiting(sc); return; }
         if (st.i >= (sc.steps || []).length) { endOfScene(); return; }
         var x = sc.steps[st.i];
         st.i++;
@@ -956,10 +1044,15 @@ function NovellaRuntime() {
         case 'game': return game(x);
         case 'fx':
           if (mode.skip) return false;
+          if (x.name === 'shake' && P.prefs.still) return false;
           if (x.name === 'shake') { stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); return false; }
           var veil = $('[data-veil]');
-          veil.className = 'nvp-veil ' + (x.name === 'flash' ? 'flash' : 'fade');
-          setTimeout(function () { veil.className = 'nvp-veil'; }, x.name === 'flash' ? 500 : 1400);
+          if (x.name === 'flash') {   // never more than one flash a second, whatever the script says (three a second can cause seizures)
+            if (performance.now() - flashed < 1000) return false;
+            flashed = performance.now();
+          }
+          veil.className = 'nvp-veil ' + (x.name === 'flash' ? (calm() ? 'glow' : 'flash') : 'fade');
+          setTimeout(function () { veil.className = 'nvp-veil'; }, x.name === 'flash' ? (calm() ? 1200 : 500) : 1400);
           if (x.name === 'fade') { later(700, my); return true; }
           return false;
         case 'wait': later((Number(x.secs) || 1) * 1000, my); return true;
@@ -978,7 +1071,7 @@ function NovellaRuntime() {
     }
 
     function say(x) {
-      st.i--; snapshot(); st.i++;  // a snapshot that replays this very line
+      st.i--; st.at = st.scene + '/' + (x.k || ''); snapshot(); st.i++;  // a snapshot that replays this very line
       var c = chars[x.who];
       st.speaker = x.who && c ? x.who : null;
       if (c && x.pose && st.chars[x.who]) { st.chars[x.who].pose = x.pose; placeChar(x.who, 'none'); }
@@ -993,8 +1086,9 @@ function NovellaRuntime() {
       nm.style.setProperty('--who', c ? c.color : 'var(--acc)'); nm.style.setProperty('--who-ink', inkFor(c ? c.color : '#ff4f8b'));
       box.classList.toggle('narration', !c);
       readAloud(RT.plain(x.text, st.vars), c ? x.who : '');
+      $('[data-say]').textContent = mode.skip ? '' : (name ? name + ': ' : '') + RT.plain(x.text, st.vars);
       var el = $('[data-text]');
-      el.innerHTML = m.html;
+      el.innerHTML = m.html; el.scrollTop = 0;
       var spans = el.querySelectorAll('.nvp-c'), lineKey = st.scene + ':' + (x.k || st.i);
       var seenBefore = !!P.lines[lineKey];
       P.lines[lineKey] = 1; persist();
@@ -1022,6 +1116,7 @@ function NovellaRuntime() {
           if (m.pauses[shown] && !typing['p' + shown]) { typing['p' + shown] = 1; hold = now + m.pauses[shown] * 1000; elapsedPaused += m.pauses[shown] * 1000; break; }
           spans[shown].classList.add('on'); shown++;
         }
+        if (shown && el.scrollHeight > el.clientHeight + 2) { var low = spans[shown - 1].offsetTop + spans[shown - 1].offsetHeight - el.offsetTop; if (low > el.scrollTop + el.clientHeight) el.scrollTop = low - el.clientHeight; }
         if (shown >= spans.length) { done(); return; }
         typing.raf = requestAnimationFrame(tick);
       })(start);
@@ -1110,8 +1205,9 @@ function NovellaRuntime() {
       choicesEl.innerHTML = list.map(function (o, i) {
         var t = esc(RT.plain(o.c.text, st.vars));
         return '<button type="button" data-ch="' + esc(o.c.id) + '"' + (o.locked ? ' disabled class="locked"' : '') + '>' +
-          '<b>' + (i + 1) + '</b><span>' + t + (o.locked && o.c.hint ? '<small>' + esc(o.c.hint) + '</small>' : '') + '</span>' + (P.chose[o.c.id] ? '<em title="Chosen before">✓</em>' : '') + '</button>';
+          '<b>' + (i + 1) + '</b><span>' + t + (o.locked && o.c.hint ? '<small>' + esc(o.c.hint) + '</small>' : '') + '</span>' + (P.chose[o.c.id] ? '<em title="Chosen before" aria-label="chosen before">✓</em>' : '') + '</button>';
       }).join('');
+      $('[data-say]').textContent = 'Your choice: ' + list.map(function (o, i) { return (i + 1) + '. ' + RT.plain(o.c.text, st.vars) + (o.locked ? ' (locked)' : ''); }).join(' ');
       if (sc.timer > 0) {
         var bar = $('[data-timer]'), my = gen;
         bar.hidden = false; bar.firstChild.style.transition = 'none'; bar.firstChild.style.width = '100%';
@@ -1151,6 +1247,15 @@ function NovellaRuntime() {
       var pct = opts.choicePcts && Object.prototype.hasOwnProperty.call(opts.choicePcts, c.id) ? opts.choicePcts[c.id] : null;
       if (typeof pct === 'number' && isFinite(pct)) toast(Math.round(pct) + '% of readers chose this', 2600);
       if (c.to && scenes[c.to]) goScene(c.to); else finish(null);
+    }
+    /* the next episode isn't out: the save stays right here, so "Continue" goes on once it is */
+    function waiting(sc) {
+      clearTimers(); setMode('skip', false); setMode('auto', false);
+      box.hidden = true; choicesEl.hidden = true; $('[data-qm]').hidden = true;
+      Audio.sfx('chime');
+      show('<div class="nvp-end k-neutral"><h2>To be continued</h2><p>Episode ' + (+sc.tbc || 2) + ' isn\'t out yet. Your place is kept on this device: press Continue on the title screen when it is.</p>' +
+        '<div class="nvp-btns">' + (back.length ? '<button type="button" data-act="lastchoice">Back to the last choice</button>' : '') + '<button type="button" class="pri" data-act="title">Title screen</button></div></div>', 'end');
+      if (opts.onWait) try { opts.onWait(+sc.tbc || 2); } catch (e) {}
     }
     function finish(sc) {
       clearTimers();
@@ -1225,10 +1330,14 @@ function NovellaRuntime() {
       hush();
       screen.className = 'nvp-screen scr-' + (cls || 'menu');
       screen.innerHTML = html; screen.hidden = false;
+      screen.setAttribute('aria-label', { title: 'Title screen', end: 'The end', save: 'Save', load: 'Load', log: 'History', endings: 'Endings', gallery: 'Gallery', flow: 'Story map', settings: 'Settings', credits: 'Credits' }[cls] || 'Menu');
       var f = screen.querySelector('button.pri, button');
       if (f && cls !== 'title') setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) {} }, 30);
     }
-    function hideScreen() { screen.hidden = true; screen.innerHTML = ''; try { root.focus({ preventScroll: true }); } catch (e) {} }
+    function hideScreen() {
+      screen.hidden = true; screen.innerHTML = '';
+      if (again) { again = false; if (back.length) { clearTimers(); st = JSON.parse(back.pop()); choicesEl.hidden = true; paint(); setTimeout(run, 0); } } try { root.focus({ preventScroll: true }); } catch (e) {}
+    }
     function head(title) { return '<div class="nvp-head"><h3>' + esc(title) + '</h3><button type="button" class="nvp-x" data-act="close" aria-label="Close">✕</button></div>'; }
     function titleScreen() {
       clearTimers(); st = null; back = [];
@@ -1237,7 +1346,7 @@ function NovellaRuntime() {
       bgA.style.transition = 'none'; setSrc(bgA, img ? resolve(img) : ''); bgA.style.opacity = img ? 1 : 0; bgB.style.opacity = 0; bgFront = bgA;
       var all = allEndings(), found = all.filter(function (x) { return P.endings[x.id]; }).length, cgs = galleryList();
       var meta = opts.meta || {};
-      show('<div class="nvp-title"><div class="nvp-title-top"><h1>' + esc(meta.title || 'Untitled') + '</h1>' + (meta.author ? '<p>by ' + esc(meta.author) + '</p>' : '') + '</div>' +
+      show('<div class="nvp-title"><div class="nvp-title-top"><h1>' + esc((tongue() || {}).title || meta.title || 'Untitled') + '</h1>' + (meta.author ? '<p>by ' + esc(meta.author) + '</p>' : '') + '</div>' +
         '<div class="nvp-title-menu">' +
         '<button type="button" class="pri" data-act="start">' + (saves.auto ? 'New game' : 'Start') + '</button>' +
         (saves.auto ? '<button type="button" data-act="continue">Continue</button>' : '') +
@@ -1246,7 +1355,9 @@ function NovellaRuntime() {
         (cgs.length ? '<button type="button" data-act="gallery">Gallery</button>' : '') +
         (Object.keys(P.scenes).length ? '<button type="button" data-act="flow">Story map</button>' : '') +
         '<button type="button" data-act="settings">Settings</button>' +
-        (S.credits ? '<button type="button" data-act="credits">Credits</button>' : '') +
+        '<button type="button" data-act="credits">Credits</button>' +
+        (tongues.length ? '<label class="nvp-lang"><span>Language</span><select data-lang>' + [{ code: '', name: opts.original || 'Original' }].concat(tongues).map(function (g) {
+          return '<option value="' + esc(g.code) + '"' + ((tongue() || { code: '' }).code === g.code ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('') + '</select></label>' : '') +
         '</div>' + (opts.branding ? '<a class="nvp-brand" href="https://imgnovella.arvifun.com" target="_blank" rel="noopener">Made with ImgNovella</a>' : '') + '</div>', 'title');
     }
     function firstBg() {
@@ -1272,6 +1383,13 @@ function NovellaRuntime() {
       Audio.unlock();
       clearTimers(); hideScreen(); back = [];
       st = clone(s);
+      if (!scenes[st.scene]) { st = null; titleScreen(); toast('The author removed the scene this save was in'); return; }
+      st.vars = Object.assign(initVars(), st.vars);   // variables a newer version added
+      var now = scenes[st.scene].steps || [], at = (st.at || '').split('/');
+      if (at[0] === st.scene && at[1] && st.i < now.length && now[st.i].k !== at[1]) {   // lines were added or removed since: find the same line again
+        var j = now.map(function (x) { return x.k; }).indexOf(at[1]);
+        if (j >= 0) st.i = j;
+      }
       choicesEl.hidden = true; box.hidden = true;
       paint();
       run();
@@ -1343,14 +1461,20 @@ function NovellaRuntime() {
         '<g class="e">' + edges + '</g>' + nodes + '</svg></div>', 'flow');
     }
     function settingsScreen() {
-      var p = P.prefs;
+      var p = Object.assign({ contrast: false, face: 'story', calm: true, still: false }, P.prefs);
       function seg(name, opts_) {
-        return '<div class="nvp-seg">' + opts_.map(function (o) { return '<button type="button" data-pref="' + name + '" data-val="' + o[0] + '" class="' + (String(p[name]) === String(o[0]) ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>';
+        return '<div class="nvp-seg">' + opts_.map(function (o) { return '<button type="button" data-pref="' + name + '" data-val="' + o[0] + '" class="' + (String(p[name]) === String(o[0]) ? 'on' : '') + '" aria-pressed="' + (String(p[name]) === String(o[0])) + '">' + o[1] + '</button>'; }).join('') + '</div>';
       }
       show(head('Settings') + '<div class="nvp-set">' +
         '<label>Text speed</label>' + seg('speed', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast'], ['instant', 'Instant']]) +
         '<label>Auto-play pace</label>' + seg('auto', [[0.6, 'Relaxed'], [1, 'Normal'], [1.8, 'Quick']]) +
-        '<label>Text size</label>' + seg('size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]) +
+        '<label>Text size</label>' + seg('size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Largest']]) +
+        '<label>Letters</label>' + seg('face', [['story', 'As the author chose'], ['easy', 'Easy to read']]) +
+        '<label>Contrast</label>' + seg('contrast', [[false, 'Normal'], [true, 'High']]) +
+        '<label>Flashes</label>' + seg('calm', [[true, 'No flashing'], [false, 'Full effects']]) +
+        '<label>Movement</label>' + seg('still', [[false, 'Normal'], [true, 'Less']]) +
+        (tongues.length ? '<label>Language</label>' + '<div class="nvp-seg">' + [{ code: '', name: opts.original || 'Original' }].concat(tongues).map(function (g) {
+          var on = (tongue() || { code: '' }).code === g.code; return '<button type="button" data-tongue="' + esc(g.code) + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + esc(g.name) + '</button>'; }).join('') + '</div>' : '') +
         (RT.canSpeak() ? '<label>Read aloud</label>' + '<div class="nvp-seg">' + [[false, 'Off'], [true, 'On, a voice for each character']].map(function (o) {
           return '<button type="button" data-pref="voice" data-val="' + o[0] + '" class="' + (!!p.voice === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>' : '') +
         '<label>Music <output>' + Math.round(p.music * 100) + '%</output></label><input type="range" min="0" max="1" step="0.05" data-vol="music" value="' + p.music + '">' +
@@ -1369,6 +1493,23 @@ function NovellaRuntime() {
         '<button type="button" data-act="flow">Story map</button><button type="button" data-act="settings">Settings</button><button type="button" data-act="title">Title screen</button></div>', 'menu');
     }
 
+    function refocus(sel) { var b = screen.querySelector(sel); if (b) setTimeout(function () { try { b.focus({ preventScroll: true }); } catch (e) {} }, 40); }
+    /* another language: the same place in the story, in the other words */
+    var again = false;
+    function setTongue(code) {
+      if (code) P.prefs.lang = code; else delete P.prefs.lang;
+      persist(); translate(); looks(); again = !!st && back.length > 0;
+    }
+    function creditsScreen() {
+      show(head('Credits') + '<div class="nvp-credits">' + (S.credits ? '<p>' + esc(S.credits).replace(/\n/g, '<br>') + '</p>' : '') + RT.credits(story).map(function (g) {
+        return '<h4>' + esc(g.title) + '</h4>' + g.rows.map(function (r) {
+          var what = r.names.slice(0, 4).join(', ') + (r.names.length > 4 ? ' and ' + (r.names.length - 4) + ' more' : '');
+          return '<p>' + esc(what || (r.n > 1 ? r.n + ' files' : '1 file')) + (r.by ? ' by ' + esc(r.by) : '') + (r.lic ? ' (' + esc(r.lic) + ')' : '') +
+            (/^https?:\/\//.test(r.src) ? '<br><a href="' + esc(r.src) + '" target="_blank" rel="noopener nofollow">' + esc(r.src.replace(/^https?:\/\//, '').slice(0, 60)) + '</a>' : '') + '</p>';
+        }).join('');
+      }).join('') + '</div>', 'credits');
+    }
+
     /* ---------------- events */
     var onClick = function (e) {
       var t = e.target;
@@ -1381,9 +1522,12 @@ function NovellaRuntime() {
         var name = pref.getAttribute('data-pref'), val = pref.getAttribute('data-val');
         P.prefs[name] = val === 'true' ? true : val === 'false' ? false : isNaN(+val) ? val : +val;
         persist();
-        if (name === 'size') { root.className = root.className.replace(/nvp-size-\w/, 'nvp-size-' + val); }
-        var y = screen.scrollTop; settingsScreen(); screen.scrollTop = y; return;
+        looks();
+        var y = screen.scrollTop; settingsScreen(); screen.scrollTop = y; refocus('[data-pref="' + name + '"][data-val="' + val + '"]'); return;
       }
+      var tg = t.closest('[data-tongue]');
+      if (tg) { var y2 = screen.scrollTop, c2 = tg.getAttribute('data-tongue'); setTongue(c2); settingsScreen(); screen.scrollTop = y2; refocus('[data-tongue="' + c2 + '"]'); return; }
+      if (t.closest('.nvp-lang')) return;
       var view = t.closest('[data-view]');
       if (view) { show('<div class="nvp-view" data-act="gallery"><img alt="" src="' + esc(resolve(view.getAttribute('data-view'))) + '"></div>', 'view'); return; }
       var rep = t.closest('[data-replay]');
@@ -1397,6 +1541,7 @@ function NovellaRuntime() {
         else if (k === 'save') saveScreen(true);
         else if (k === 'load') saveScreen(false);
         else if (k === 'menu') menuScreen();
+        if (e.detail && screen.hidden) root.focus({ preventScroll: true });   // clicked with a mouse: Space goes on with the story
         return;
       }
       if (act) {
@@ -1410,7 +1555,7 @@ function NovellaRuntime() {
         else if (a === 'gallery') galleryScreen();
         else if (a === 'flow') flowScreen();
         else if (a === 'settings') settingsScreen();
-        else if (a === 'credits') show(head('Credits') + '<div class="nvp-credits">' + esc(S.credits).replace(/\n/g, '<br>') + '</div>', 'credits');
+        else if (a === 'credits') creditsScreen();
         else if (a === 'title') { Audio.music(S.title_music || '', aud(S.title_music)); titleScreen(); }
         else if (a === 'lastchoice') backToChoice();
         else if (a === 'fullscreen') { var fs = root.requestFullscreen || root.webkitRequestFullscreen; if (document.fullscreenElement) document.exitFullscreen(); else if (fs) fs.call(root); }
@@ -1422,12 +1567,13 @@ function NovellaRuntime() {
       if (t.closest('[data-stage]')) advance();
     };
     var onKey = function (e) {
-      if (e.target.tagName === 'INPUT') return;
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
       if (gameRun && screen.hidden) { gameRun.key(e); return; }
       var k = e.key;
       if (k === 'Control' && st) { mode.ctrl = true; setMode('skip', true); return; }
       if (k === 'Escape') { e.preventDefault(); if (!screen.hidden && st) hideScreen(); else if (st) menuScreen(); return; }
       if (!screen.hidden) return;
+      if ((k === ' ' || k === 'Enter') && /^(BUTTON|A)$/.test(e.target.tagName)) return;   // the button that has the focus does its own thing
       if (k === ' ' || k === 'Enter') { e.preventDefault(); advance(); }
       else if (k === 'Backspace' || k === 'PageUp' || k === 'ArrowLeft') { e.preventDefault(); rollback(); }
       else if (k === 'h' || k === 'H') historyScreen();
@@ -1436,11 +1582,12 @@ function NovellaRuntime() {
       else if (/^[1-9]$/.test(k) && !choicesEl.hidden) { var b = choicesEl.querySelectorAll('[data-ch]')[+k - 1]; if (b && !b.disabled) choose(b.getAttribute('data-ch')); }
     };
     var onKeyUp = function (e) { if (e.key === 'Control' && mode.ctrl) { mode.ctrl = false; setMode('skip', false); } };
-    var onWheel = function (e) { if (e.deltaY < 0 && screen.hidden && st && !gameRun) { e.preventDefault(); rollback(); } };
+    var onWheel = function (e) { var tx = $('[data-text]'); if (tx.contains(e.target) && tx.scrollHeight > tx.clientHeight + 2) return; if (e.deltaY < 0 && screen.hidden && st && !gameRun) { e.preventDefault(); rollback(); } };
     root.addEventListener('click', onClick);
     root.addEventListener('keydown', onKey);
     root.addEventListener('keyup', onKeyUp);
     stage.addEventListener('wheel', onWheel, { passive: false });
+    root.addEventListener('change', function (e) { if (e.target.hasAttribute('data-lang')) { setTongue(e.target.value); titleScreen(); } });
     root.addEventListener('input', function (e) {
       var v = e.target.getAttribute && e.target.getAttribute('data-vol');
       if (!v) return;
@@ -1456,7 +1603,7 @@ function NovellaRuntime() {
     var depthRaf = 0, calmMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     if (S.depth === true) (function () {
       var x = 0, y = 0, tx = 0, ty = 0, hover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
-      function on() { return P.prefs.depth !== false && !(calmMq && calmMq.matches); }
+      function on() { return P.prefs.depth !== false && !P.prefs.still && !(calmMq && calmMq.matches); }
       function aim(e) {
         if (e.pointerType === 'touch') return;
         var r = stage.getBoundingClientRect();
@@ -1489,6 +1636,7 @@ function NovellaRuntime() {
       jump: function (id) { if (!st) newGame(id); else { clearTimers(); hideScreen(); choicesEl.hidden = true; goScene(id); } },
       restart: function () { newGame(opts.startScene || story.start); },
       title: titleScreen,
+      setLang: function (code) { setTongue(code || ''); if (st) hideScreen(); else titleScreen(); },
       endings: function () { return clone(P.endings); }
     };
   };
@@ -1523,7 +1671,8 @@ function NovellaRuntime() {
     /* textbox */
     '.nvp-box{position:absolute;z-index:4;left:calc(var(--u)*12);right:calc(var(--u)*12);bottom:calc(var(--u)*34);min-height:calc(var(--u)*118);padding:calc(var(--u)*22) calc(var(--u)*20) calc(var(--u)*16);border-radius:calc(var(--u)*18);font-size:calc(var(--u)*15.5);line-height:1.5}',
     '.nvp-landscape .nvp-box{left:calc(var(--u)*40);right:calc(var(--u)*40);min-height:calc(var(--u)*104);bottom:calc(var(--u)*30)}',
-    '.nvp-size-s .nvp-box{font-size:calc(var(--u)*13.5)}.nvp-size-l .nvp-box{font-size:calc(var(--u)*18)}',
+    '.nvp-box{display:flex;flex-direction:column;max-height:54%}.nvp-landscape .nvp-box{max-height:58%}.nvp-box[hidden]{display:none}.nvp-text{overflow-y:auto;min-height:0;scrollbar-width:thin}',
+    '.nvp-size-s .nvp-box{font-size:calc(var(--u)*13.5)}.nvp-size-l .nvp-box{font-size:calc(var(--u)*18)}.nvp-size-xl .nvp-box{font-size:calc(var(--u)*21.5);line-height:1.4}',
     '.nvp-name{position:absolute;top:calc(var(--u)*-15);left:calc(var(--u)*16);padding:calc(var(--u)*4) calc(var(--u)*14);border-radius:999px;font-weight:800;font-size:calc(var(--u)*14.5);background:var(--who);color:var(--who-ink);letter-spacing:.01em}',
     '.nvp-name[hidden]{display:none}',
     '.nvp-text .nvp-c{opacity:0}.nvp-text .nvp-c.on{opacity:1}',
@@ -1683,7 +1832,23 @@ function NovellaRuntime() {
     '@keyframes nvp-shake{20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}',
     '.nvp-solo{height:auto;display:block}',
     '@keyframes nvp-gpop{from{opacity:0;transform:scale(.9)}}',
-    '@media (prefers-reduced-motion:reduce){.nvp *{animation-duration:.01ms!important}}'
+    '@media (prefers-reduced-motion:reduce){.nvp *{animation-duration:.01ms!important;animation-iteration-count:1!important}}',
+    /* what the reader set: large text everywhere, the reading font, contrast, no flashing, less movement */
+    '.nvp-veil.glow{background:#fff;animation:nvp-glow 1.2s ease-in-out}@keyframes nvp-glow{50%{opacity:.28}}',
+    '.nvp-calm .nvp-text .nvp-shake{animation-duration:.6s}',
+    '.nvp-still *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}',
+    '.nvp-size-l .nvp-choices button{font-size:calc(var(--u)*17.5)}.nvp-size-xl .nvp-choices button{font-size:calc(var(--u)*20)}.nvp-size-l .nvp-screen{font-size:calc(var(--u)*16)}.nvp-size-xl .nvp-screen{font-size:calc(var(--u)*18)}',
+    '.nvp-size-l .nvp-name,.nvp-size-l .nvp-seg button,.nvp-size-l .nvp-btns button,.nvp-size-l .nvp-slots button{font-size:calc(var(--u)*16)}.nvp-size-xl .nvp-name,.nvp-size-xl .nvp-seg button,.nvp-size-xl .nvp-btns button,.nvp-size-xl .nvp-slots button{font-size:calc(var(--u)*17.5)}',
+    '.nvp-size-l .nvp-qm,.nvp-size-xl .nvp-qm{gap:0}.nvp-size-l .nvp-qm button,.nvp-size-xl .nvp-qm button{font-size:calc(var(--u)*13);padding:calc(var(--u)*4) calc(var(--u)*7.5)}',
+    '.nvp-size-xl.nvp-landscape .nvp-choices{gap:calc(var(--u)*7)}.nvp-choices{overflow-y:auto;justify-content:safe center}.nvp-landscape .nvp-choices button{width:min(100%,calc(var(--u)*430))}',
+    '.nvp.nvp-easy,.nvp-easy .nvp-box,.nvp-easy .nvp-choices button,.nvp-easy .nvp-card h2,.nvp-easy h1,.nvp-easy h2,.nvp-easy h3{font-family:Andika,Verdana,"Segoe UI",sans-serif}.nvp-easy .nvp-text{letter-spacing:.015em;word-spacing:.06em;line-height:1.6}.nvp-easy .nvp-box.narration .nvp-text{font-style:normal}',
+    '.nvp-contrast .nvp-box{background:#000!important;color:#fff!important;border:calc(var(--u)*2.5) solid #fff!important;box-shadow:none!important}.nvp-contrast .nvp-text span{color:#fff!important}.nvp-contrast .nvp-name{background:#fff!important;color:#000!important;border:calc(var(--u)*2) solid #000!important}',
+    '.nvp-contrast .nvp-choices{background:rgba(0,0,0,.72)}.nvp-contrast .nvp-choices button{background:#000!important;color:#fff!important;border:calc(var(--u)*2.5) solid #fff!important;box-shadow:none!important}.nvp-contrast .nvp-choices button b{background:#fff;color:#000}.nvp-contrast .nvp-choices button.locked{border-style:dashed!important}.nvp-contrast .nvp-choices button small{opacity:1}',
+    '.nvp-contrast .nvp-screen{background:#000!important}.nvp-contrast .nvp-seg button{border-color:#fff}.nvp-contrast .nvp-seg button.on,.nvp-contrast .nvp-btns .pri,.nvp-contrast .nvp-menu .pri,.nvp-contrast .nvp-title-menu .pri{background:#fff!important;color:#000!important}.nvp-contrast .nvp-keys,.nvp-contrast .nvp-slots small,.nvp-contrast .nvp-sub{opacity:1}.nvp-contrast .nvp-qm button{background:#000}.nvp-contrast .nvp-qm button.on{background:#fff;color:#000}.nvp-contrast .nvp-ctc{border-top-color:#fff}',
+    '.nvp-say{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}',
+    '.nvp button:focus-visible,.nvp a:focus-visible,.nvp select:focus-visible,.nvp input:focus-visible{outline:calc(var(--u)*3) solid #fff;outline-offset:calc(var(--u)*1);box-shadow:0 0 0 calc(var(--u)*5) #000!important}',
+    '.nvp-lang{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*8);font-weight:800;font-size:calc(var(--u)*13)}.nvp-lang select{font:inherit;color:#2a2238;background:#fff;border:calc(var(--u)*2) solid #2a2238;border-radius:999px;padding:calc(var(--u)*5) calc(var(--u)*10)}.nvp-lang span{text-shadow:0 1px 3px #000}',
+    '.nvp-credits h4{margin:calc(var(--u)*18) 0 calc(var(--u)*4);font-size:1em}.nvp-credits p{margin:0 0 calc(var(--u)*6);line-height:1.5}.nvp-credits a{color:#fff;overflow-wrap:anywhere}'
   ].join('\n');
   RT.injectCss = function (doc) {
     doc = doc || document;

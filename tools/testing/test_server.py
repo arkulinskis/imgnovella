@@ -768,7 +768,7 @@ d_["langs"] = [{"code": "fr", "name": "Fran\u00e7ais", "on": True, "title": "Deu
 d_["episodes"] = [{"scene": later, "title": "The twist"}, {"scene": "nowhere", "title": "x"}, {"scene": d_["start"], "title": "the start is episode one"}]
 d_["settings"]["released"] = 9
 c_ = ST.clean_story(d_)
-assert c_["moods"] == ["happy", "proud"] and c_["assets"] == {"demo:bg-cafe": {"by": "Me", "lic": "own", "src": "", "note": "private"}}, c_["assets"]
+assert c_["moods"] == ["happy", "proud"] and c_["assets"] == {"demo:bg-cafe": {"by": "Me", "lic": "own", "src": "", "note": "private", "name": ""}}, c_["assets"]
 assert len(c_["langs"]) == 1 and "../x" not in c_["langs"][0]["lines"] and [e["scene"] for e in c_["episodes"]] == [later] and c_["settings"]["released"] == 2
 assert not {"moods", "langs", "assets", "episodes"} & set(ST.clean_story(M["DemoStories"].cherry())), "old novels keep the document they had"
 assert ST.released_part(c_) is c_, "everything is out: the whole novel"
