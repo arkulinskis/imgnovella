@@ -212,7 +212,7 @@ p.rr-way { padding: 0; color: var(--c-muted); }
 /* ---- the Text tab (nv-text.js) */
 .tx { display: grid; gap: 22px; }
 .tx-mode { justify-self: start; }
-.tx-head { display: grid; gap: 16px clamp(24px, 4vw, 56px); align-items: end; margin-bottom: 20px; }
+.tx-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px clamp(24px, 4vw, 56px); align-items: end; margin-bottom: 20px; }
 .tx-head h2 { font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.2rem); line-height: 1.12; margin: 0 0 8px; }
 .tx-head p { max-width: 62ch; margin: 0; color: var(--c-muted); }
 .tx-head .rr-line { margin-top: 10px; color: var(--c-ink); }
@@ -307,11 +307,14 @@ button.tx-who:hover { text-decoration: underline; }
 .md thead th { white-space: nowrap; } .md thead input { width: 104px; }
 .md button.md-no, .md button.md-yes { width: 64px; height: 64px; padding: 0; border-radius: 12px; cursor: pointer; overflow: hidden; background: var(--c-surface-2); border: 0; color: var(--c-ink); }
 .md button.md-no { border: 2px dashed var(--c-warn); background: none; color: var(--c-warn); }
-.md-yes img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.md-yes img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+.md th { white-space: nowrap; }
+.md th input { width: 116px; display: inline-block; }
+.md table { width: auto; }
 @media (min-width: 900px) { .tx-head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } .tx-head .tx-acts { justify-content: flex-end; } .rl-kit { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
 @media (max-width: 760px) {
   .tx-row { grid-template-columns: minmax(0, 1fr) auto; } .tx-who { text-align: left; padding: 6px 10px 0; } .tx-row > .tx-t { grid-column: 1 / -1; grid-row: 2; } .tx-row .tx-back { grid-column: 2; grid-row: 1; } .tx-who i { display: inline; } .tx-more { grid-column: 1 / -1; } .tx-stage { margin-left: 10px; }
-  .tx-find { position: static; }
+  .tx-find { position: static; } .tx-find label:not(.ui-check) { flex: 1 1 130px; } .tx-find input:not([type=checkbox]) { width: 100%; max-width: none; }
   .tl-row { grid-template-columns: minmax(0, 1fr); } .tl-row > .tx-w { grid-column: 1; } .tl-o { padding: 0 10px; }
   .rl-file { grid-template-columns: 54px minmax(0, 1fr); } .rl-file > label { grid-column: 1 / -1; }
 }
@@ -347,7 +350,8 @@ button.tx-who:hover { text-decoration: underline; }
 .jm-pic { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 14px; border: 4px solid transparent; } .jm-pic img { width: 100%; height: 100%; object-fit: cover; display: block; } .jm-pic .who { position: absolute; inset: 8% 0 0; object-fit: contain; object-position: bottom; height: 125%; }
 .jm-st input:checked + .jm-pic { border-color: var(--c-brand); } .jm-st input:focus-visible + .jm-pic { outline: 3px solid var(--c-ink); outline-offset: 2px; }
 .jm-go { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: end; } .jm-go .ui-field { flex: 1 1 200px; max-width: 320px; }
-.jm-entries { display: grid; gap: 22px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-top: 14px; } .jm-entries img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; display: block; margin-bottom: 8px; } .jm-entries small { color: var(--c-muted); }
+.jm-entries { display: grid; gap: 22px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-top: 14px; } .jm-entries img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; display: block; margin-bottom: 8px; } .jm-entries small { color: var(--c-muted); display: block; margin-top: 2px; }
+.cf .ui-btn { justify-content: flex-start; text-align: left; }
 .jm-entry .ui-row { margin-top: 12px; }
 .ep-news p { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 14px 18px; margin: 0 0 16px; border-radius: 14px; background: var(--c-brand-soft); color: var(--c-ink); }
 .pl-follow .anvil-role-btn[aria-pressed=true], .pl-follow > * { flex: 0 1 auto; } .pl-follow .checkbox, .pl-follow .anvil-checkbox { flex: 1 1 100%; }

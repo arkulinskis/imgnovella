@@ -20,7 +20,7 @@
             <div class="ui-field" role="group" aria-label="When it starts"><span>When it starts</span>
               <div class="jm-when"><anvil-component type="RadioButton" name="now_radio" prop:group_name="jm_when" prop:value="now" prop:selected="true" prop:text="Right now" prop:role='["tpl-opt"]'></anvil-component>
               <anvil-component type="RadioButton" name="later_radio" prop:group_name="jm_when" prop:value="later" prop:text="Later" prop:role='["tpl-opt"]'></anvil-component></div></div>
-            <label class="ui-field" anvil:name="when_box" anvil:prop:visible="False"><span>Day and time <em>(your local time)</em></span><input type="datetime-local" anvil:dom-node="starts"></label>
+            <div anvil:name="when_box" anvil:prop:visible="False"><label class="ui-field"><span>Day and time <em>(your local time)</em></span><input type="datetime-local" anvil:dom-node="starts"></label></div>
             <anvil-component type="Button" name="create_button" prop:text="Start the jam" prop:role='["btn", "btn-primary", "btn-lg"]'></anvil-component>
           </div>
           <div class="jm-form" anvil:name="guest_note"><p>You need a free account to start a jam or to write in one.</p><a class="ui-btn primary lg" href="#auth/signup">Make a free account</a></div>

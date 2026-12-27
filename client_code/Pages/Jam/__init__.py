@@ -99,7 +99,7 @@ class Jam(JamTemplate):
         if story:
             st = story.get("stats") or {}
             self.entry_line.text = "%s: %s, %s, %s words. %s" % (story["title"], state.plural(st.get("scenes") or 0, "scene"), state.plural(st.get("endings") or 0, "ending"),
-                                                               "{:,}".format(st.get("words") or 0), "Published." if story["status"] == "public" else "Not published yet.")
+                                                               "{:,}".format(st.get("words") or 0), "Published." if story["status"] == "public" else "Not published yet: publishing shows it to everyone on Discover.")
             state.set_attr(self.edit_link, "href", router.href("edit", story["id"], "write"))
             self.publish_button.text = "Publish my latest version" if story["status"] == "public" else "Publish my entry"
         if self.join_box.visible and not self.dom_nodes["starters"].innerHTML:

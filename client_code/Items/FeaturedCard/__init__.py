@@ -17,4 +17,5 @@ class FeaturedCard(FeaturedCardTemplate):
         self.blurb.text = c.get("blurb") or ""
         self.by.text = ("Example by " if c.get("demo") else "by ") + c["author"]
         self.plays.text = "{:,}".format(c.get("plays") or 0)
+        self.dom_nodes["plays_box"].style.display = "" if c.get("plays") else "none"   # a new novel shows no row of zeros
         self.endings.text = "%d endings" % ((c.get("stats") or {}).get("endings") or 0)

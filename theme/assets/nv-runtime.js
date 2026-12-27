@@ -1333,6 +1333,7 @@ function NovellaRuntime() {
       screen.className = 'nvp-screen scr-' + (cls || 'menu');
       screen.innerHTML = html; screen.hidden = false;
       screen.setAttribute('aria-label', { title: 'Title screen', end: 'The end', save: 'Save', load: 'Load', log: 'History', endings: 'Endings', gallery: 'Gallery', flow: 'Story map', settings: 'Settings', credits: 'Credits' }[cls] || 'Menu');
+      screen.setAttribute('role', cls === 'title' || cls === 'end' ? 'group' : 'dialog');   // only a panel over the story is a dialog
       var f = screen.querySelector('button.pri, button');
       if (f && cls !== 'title') setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) {} }, 30);
     }
@@ -1728,7 +1729,7 @@ function NovellaRuntime() {
     '.nvp-screen.scr-title{background:linear-gradient(180deg,rgba(18,12,28,.15),rgba(18,12,28,.05) 40%,rgba(18,12,28,.75));-webkit-backdrop-filter:none;backdrop-filter:none;display:flex}',
     '.nvp-title{display:flex;flex-direction:column;justify-content:space-between;width:100%;min-height:100%}',
     '.nvp-title-top{text-align:center;padding-top:calc(var(--u)*24)}',
-    '.nvp-title h1{font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:calc(var(--u)*36);line-height:1.02;margin:0;color:#fff;text-shadow:0 calc(var(--u)*3) 0 #2a2238,0 0 calc(var(--u)*18) rgba(0,0,0,.4);-webkit-text-stroke:calc(var(--u)*1) #2a2238}',
+    '.nvp-title h1{font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:calc(var(--u)*36);line-height:1.02;margin:0;color:#fff;text-shadow:0 calc(var(--u)*3) 0 #2a2238,0 0 calc(var(--u)*18) rgba(0,0,0,.4);-webkit-text-stroke:calc(var(--u)*2) #2a2238;paint-order:stroke fill}',
     '.nvp-title-top p{margin:calc(var(--u)*8) 0 0;font-weight:800;text-shadow:0 1px 3px rgba(0,0,0,.6)}',
     '.nvp-title-menu{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*7);width:min(100%,calc(var(--u)*290));margin:0 auto calc(var(--u)*22)}.nvp-title-menu .pri{grid-column:1/-1;font-size:calc(var(--u)*17)!important;padding:calc(var(--u)*11)!important}',
     '.nvp-landscape .nvp-title-menu{grid-template-columns:repeat(3,1fr);width:min(100%,calc(var(--u)*470))}',

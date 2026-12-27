@@ -196,7 +196,7 @@
     function run(t, pr) { return '<w:r><w:rPr>' + (pr || '') + '</w:rPr><w:t xml:space="preserve">' + x(t) + '</w:t></w:r>'; }
     var ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"', small = '<w:color w:val="7A7A7A"/><w:sz w:val="14"/>';
     var body = lines.map(function (l) {
-      if (l.h) return '<w:p><w:pPr><w:keepNext/><w:spacing w:before="' + (l.h === 1 ? 0 : 360) + '" w:after="120"/></w:pPr>' + run(l.text, '<w:b/><w:sz w:val="' + (l.h === 1 ? 36 : 26) + '"/>') + '</w:p>';
+      if (l.h) return '<w:p><w:pPr><w:keepNext/><w:spacing w:before="' + (l.h === 1 ? 0 : 360) + '" w:after="120"/></w:pPr>' + run(l.h === 1 ? '# ' : '## ', small) + run(l.text, '<w:b/><w:sz w:val="' + (l.h === 1 ? 36 : 26) + '"/>') + '</w:p>';
       if (l.help) return '<w:p><w:pPr><w:spacing w:after="80"/></w:pPr>' + run(l.text, '<w:i/><w:sz w:val="20"/>') + '</w:p>';
       if (l.was) return '<w:p><w:pPr><w:keepNext/><w:spacing w:before="120" w:after="0"/></w:pPr>' + run(l.text, '<w:color w:val="5A5A5A"/><w:sz w:val="20"/>') + '</w:p>';
       return '<w:p><w:pPr><w:spacing w:after="120"/></w:pPr>' + run(l.code + ' ', small + '<w:lang w:val="zxx"/>') + run(l.text, '<w:sz w:val="22"/>') + '</w:p>';

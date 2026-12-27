@@ -36,6 +36,7 @@
     var cast = D.chars || [], moods = D.moods || []; if (!cast.length) return '';
     if (!moods.length) return '<section class="md"><h3>One set of moods for everybody</h3><p class="muted">Name the moods of your novel once, like happy, angry or tired. You then see at a glance who still needs a picture for which mood, and one rename reaches every line.</p><button type="button" class="ui-btn" data-a="mood-start">' + UI.icon('smile') + 'Set up the moods</button></section>';
     var gaps = 0, body = cast.map(function (c, ci) {
+      if (!(c.poses || []).some(function (p) { return p.img; })) return '';   // somebody who is never seen, like the reader
       return '<tr><th scope="row">' + esc(NV.plain(c.name, { player: 'You' })) + '</th>' + moods.map(function (m) {
         var i = (c.poses || []).findIndex(function (p) { return p.name === m && p.img; }); if (i < 0) gaps++;
         return '<td>' + (i < 0 ? '<button type="button" class="md-no" data-a="mood-pic" data-i="' + ci + '" data-m="' + esc(m) + '" aria-label="' + esc(NV.plain(c.name, { player: 'You' }) + ' has no picture for ' + m + '. Choose one') + '">' + UI.icon('plus') + '</button>' : '<button type="button" class="md-yes" data-a="mood-pic" data-i="' + ci + '" data-m="' + esc(m) + '" aria-label="' + esc(NV.plain(c.name, { player: 'You' }) + ', ' + m + '. Change the picture') + '"><img alt="" src="' + esc(NVT.img(c.poses[i].img)) + '"></button>') + '</td>';
@@ -132,8 +133,8 @@
       function cover(im, x, y, W, H, fy) { var s = Math.max(W / im.naturalWidth, H / im.naturalHeight), iw = im.naturalWidth * s, ih = im.naturalHeight * s; g.drawImage(im, x + (W - iw) / 2, y + (H - ih) * fy, iw, ih); }
       if (r[0]) cover(r[0], 0, 0, w, h, .5);
       var shade = tall ? g.createLinearGradient(0, h, 0, h * .35) : g.createLinearGradient(0, 0, w * .85, 0); shade.addColorStop(0, 'rgba(16,10,28,.88)'); shade.addColorStop(.55, 'rgba(16,10,28,.5)'); shade.addColorStop(1, 'rgba(16,10,28,0)'); g.fillStyle = shade; g.fillRect(0, 0, w, h);
-      if (r[1]) { var im = r[1], ch = tall ? h * .72 : h * 1.5, cw = ch * im.naturalWidth / im.naturalHeight; g.drawImage(im, tall ? w / 2 - cw / 2 : w - cw * .92 - w * .04, tall ? h * .08 : h * .06, cw, ch); if (tall) { g.fillStyle = shade; g.fillRect(0, h * .5, w, h * .5); } }
-      var pad = Math.round(Math.min(w, h) * .08), max = r[1] && wide ? w * .58 - pad : w - pad * 2, size = tall ? w * .17 : h * .27, lines, t = S.story.title;
+      if (r[1]) { var im = r[1], ch = tall ? h * .72 : h * 1.5, cw = ch * im.naturalWidth / im.naturalHeight; g.drawImage(im, tall ? w / 2 - cw / 2 : w - cw * .82, tall ? h * .08 : h * .06, cw, ch); if (tall) { g.fillStyle = shade; g.fillRect(0, h * .5, w, h * .5); } }
+      var pad = Math.round(Math.min(w, h) * .08), max = r[1] && wide ? w * .52 - pad : w - pad * 2, size = tall ? w * .17 : h * .27, lines, t = S.story.title;
       g.lineJoin = 'round'; g.textBaseline = 'alphabetic';
       for (;;) { g.font = '800 ' + Math.round(size) + 'px ' + fontOf(D); lines = wrap(g, t, max); if ((lines.length * size * 1.02 < h * (tall ? .42 : .8) && lines.every(function (l) { return g.measureText(l).width <= max; })) || size < 9) break; size *= .94; }
       var total = lines.length * size * 1.02, y = (tall ? h - pad - total : (h - total) / 2) + size * .84;
@@ -145,6 +146,7 @@
 
   /* ---------------------------------------------------------------- the store page: only facts the project proves */
   function storeText(D, S, me) {
+    var whole = D; D = NVT.forReaders(D);   // count only what readers get: the episodes that are out
     var st = S.story, n = NVT.stats(D), on = (D.langs || []).filter(function (g) { return g.on; }), f = files(D, S), A = D.assets || {}, games = 0, out = [], ai = f.pics.concat(f.sounds).some(function (x) { return (A[x.key] || {}).lic === 'ai'; }), kinds = {};
     D.scenes.forEach(function (s) { (s.steps || []).forEach(function (x) { if (x.t === 'game') games++; }); if (s.ending) kinds[s.id] = 1; });
     out.push(st.title, ''); if (st.blurb) out.push(st.blurb, '');
@@ -154,7 +156,7 @@
     if ((D.chars || []).length) out.push('- ' + UI.plural(D.chars.length, 'character') + ': ' + D.chars.slice(0, 8).map(function (c) { return NV.plain(c.name, { player: 'you' }); }).join(', '));
     if (games) out.push('- ' + UI.plural(games, 'mini-game') + ' inside the story');
     if (on.length) out.push('- Languages: the original, ' + on.map(function (g) { return g.name; }).join(', '));
-    if ((D.episodes || []).length) { var r = Math.min((D.settings || {}).released || 1, D.episodes.length + 1); out.push('- Told in episodes: ' + r + ' of ' + (D.episodes.length + 1) + ' written ones ' + (r === 1 ? 'is' : 'are') + ' in this version'); }
+    if ((whole.episodes || []).length) { var r = Math.min((whole.settings || {}).released || 1, whole.episodes.length + 1); out.push('- Told in episodes: ' + r + ' of ' + (whole.episodes.length + 1) + ' written ones ' + (r === 1 ? 'is' : 'are') + ' in this version'); }
     out.push('- Saves, history, gallery and a list of the endings you found', '', 'Reading comfort', '- Four text sizes, high contrast, an easy-to-read font, no flashing unless you ask for it, less movement', '- Mouse, touch or keyboard, and lines are announced to screen readers', '- Can read aloud with your device\'s own voices', '');
     if (st.rating) out.push('Rating by the author: ' + st.rating);
     if ((st.tags || []).length) out.push('Tags: ' + st.tags.join(', '));
@@ -217,7 +219,7 @@
     /* ---------------- shop kit */
     function kitHtml() {
       var cast = D.chars || [];
-      if (kit.who === undefined) kit.who = (cast.filter(function (c) { return (c.poses || []).some(function (p) { return p.img; }); })[0] || {}).id || '';
+      if (kit.who === undefined) kit.who = (D.settings || {}).title_img ? '' : (cast.filter(function (c) { return (c.poses || []).some(function (p) { return p.img; }); })[0] || {}).id || '';
       var c = cast.filter(function (x) { return x.id === kit.who; })[0], pics = NV.filesOf(D).pics.filter(function (k) { return !(cast.some(function (x) { return (x.poses || []).some(function (p) { return p.img === k; }); })); });
       return '<h3>Shop kit</h3><p class="rr-line">Everything a store page asks for, made from your own novel: the cover, five screenshots, a trailer and the text. Nothing is added that isn\'t in it.</p>' +
         '<div class="rl-kit"><div class="rl-cover"><canvas data-cover width="630" height="500" role="img" aria-label="Your cover"></canvas><div class="rl-pick"><label class="ui-field"><span>Picture</span><select data-k="pic">' + ['<option value="">Title picture</option>'].concat(pics.map(function (k) { var a = NVT.ART.concat(S.images || []).filter(function (x) { return x.key === k; })[0]; return '<option value="' + esc(k) + '"' + (k === kit.pic ? ' selected' : '') + '>' + esc(a ? a.name : 'Picture') + '</option>'; })).join('') + '</select></label>' +

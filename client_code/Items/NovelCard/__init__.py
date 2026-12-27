@@ -17,5 +17,7 @@ class NovelCard(NovelCardTemplate):
         self.by.text = ("Example by " if c.get("demo") else "by ") + c["author"] + (" · " + c["genre"] if c.get("genre") else "")
         self.plays.text = "{:,}".format(c.get("plays") or 0)
         self.likes.text = "{:,}".format(c.get("likes") or 0)
+        self.dom_nodes["plays_box"].style.display = "" if c.get("plays") else "none"   # a new novel shows no row of zeros
+        self.dom_nodes["likes_box"].style.display = "" if c.get("likes") else "none"   # a new novel shows no row of zeros
         self.endings.text = "%d endings" % (s.get("endings") or 0)
         self.minutes.text = "~%d min" % (s.get("minutes") or 1)

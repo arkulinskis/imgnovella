@@ -175,7 +175,7 @@ def beta_play(token):
         getattr(anvil.server, "session")["beta_seen"] = (seen + [token])[-20:]
         _opened(row.get_id())
     return C.ok(title=r["title"], author=C.public_name(r["owner"]), blurb=r["blurb"] or "", rating=r["rating"] or "Everyone", slug=r["slug"],
-                ask=row["ask"] or "", data=r["data"] or {}, version=C.iso(r["updated"]))
+                ask=row["ask"] or "", data=Stories.public_doc(r["data"] or {}), own=C.me() is not None and C.me() == r["owner"], version=C.iso(r["updated"]))
 
 
 def _id(value):

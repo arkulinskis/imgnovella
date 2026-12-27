@@ -19,6 +19,7 @@ class Beta(BetaTemplate):
         self.at = {}   # the line on screen: {scene, k, line}
         self.sent = 0
         self.read, self.ending, self._waiting = 0, "", False
+        self.own = False
         self.reader = state.store_get("beta-reader") or str(window.NVK.randomId())
         state.store_set("beta-reader", self.reader)
         self.main.visible = self.error_box.visible = False
@@ -28,19 +29,20 @@ class Beta(BetaTemplate):
         state.set_control_attr(self.note_box, "maxlength", "1000")
         state.set_control_attr(self.name_box, "maxlength", "40")
         self.name_box.text = state.store_get("beta-name") or ""
-        r: dict = state.call_quiet("beta_play", self.token) or {"error": "Something went wrong. Please try again."}
+        r = state.call_quiet("beta_play", self.token) or {"error": "Something went wrong. Please try again."}
         if not r.get("ok"):
             self.error_text.text = str(r.get("error"))
             self.error_box.visible = True
             return
         self.slug = r["slug"]
+        self.own = bool(r.get("own"))   # the writer looking at their own link is not a tester
         window.document.title = r["title"] + " · beta · ImgNovella"
         self.title.text = r["title"]
         self.by.text = "A draft by %s · %s" % (r["author"], r["rating"])
         self.ask.text = r["ask"]
         self.ask_box.visible = bool(r["ask"])
         self.main.visible = True
-        data: dict = r["data"]
+        data = r["data"]
         shape = (data.get("settings") or {}).get("orientation") or "portrait"
         for k in ("landscape", "tablet", "wide", "auto"):
             self.stage.classes[k] = shape == k
@@ -56,7 +58,7 @@ class Beta(BetaTemplate):
     # ---- the creator sees how far each tester got (the page says so)
     def _soon(self):
         """At most one message every 5 seconds, always with the newest place."""
-        if not self._waiting:
+        if not self._waiting and not self.own:
             self._waiting = True
             window.setTimeout(self._tell, 5000)
 

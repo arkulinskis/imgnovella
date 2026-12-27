@@ -565,7 +565,7 @@
       var xs = D.scenes.map(function (s) { return s.x; }), ys = D.scenes.map(function (s) { return s.y; });
       var minX = Math.min.apply(null, xs) - NW / 2 - 30, maxX = Math.max.apply(null, xs) + NW / 2 + 30, minY = Math.min.apply(null, ys) - NH / 2 - 60, maxY = Math.max.apply(null, ys) + NH / 2 + 50;
       var W = c.clientWidth, H = c.clientHeight - 104;  // room for the toolbar (top) and the legend (bottom)
-      cam.z = Math.max(0.3, Math.min(1.2, Math.min(W / (maxX - minX), H / (maxY - minY))));
+      cam.z = Math.max(0.08, Math.min(1.2, Math.min(W / (maxX - minX), H / (maxY - minY))));
       cam.x = W / 2 - (minX + maxX) / 2 * cam.z;
       cam.y = 60 + H / 2 - (minY + maxY) / 2 * cam.z;
     }
@@ -603,7 +603,7 @@
           '<rect class="box" x="' + (-NW / 2) + '" y="' + (-NH / 2) + '" width="' + NW + '" height="' + NH + '" rx="18"/>' +
           '<text class="t" x="0" y="-4" text-anchor="middle">' + esc(name) + '</text><text class="s" x="0" y="17" text-anchor="middle">' + esc(sub) + '</text>' +
           (s.id === D.start ? '<g class="badge" transform="translate(' + (-NW / 2 + 14) + ' ' + (-NH / 2 - 8) + ')"><rect x="0" y="-9" width="48" height="18" rx="9"/><text x="24" y="4" text-anchor="middle">START</text></g>' : '') +
-          (bad[s.id] ? (function (h) { var t = h[0].word + (h.length > 1 ? ' +' + (h.length - 1) : ''), w = t.length * 7.2 + 20; return '<g class="hole ' + h[0].tone + '" transform="translate(' + (NW / 2 + 6 - w) + ' ' + (-NH / 2) + ')"><title>' + esc(h.map(function (x) { return x.why; }).join(' ')) + '</title><rect x="0" y="-11" width="' + w + '" height="22" rx="11"/><text x="' + w / 2 + '" y="4.5" text-anchor="middle">' + esc(t) + '</text></g>'; })(bad[s.id]) : '') + '</g>';
+          (bad[s.id] ? (function (h) { var t = h[0].word + (h.length > 1 ? ' +' + (h.length - 1) : ''), w = t.length * 7.2 + 20; var k = Math.max(1, Math.min(2.6, .72 / cam.z)); return '<g class="hole ' + h[0].tone + '" transform="translate(' + (NW / 2 + 6 - w * k) + ' ' + (-NH / 2) + ') scale(' + k + ')"><title>' + esc(h.map(function (x) { return x.why; }).join(' ')) + '</title><rect x="0" y="-11" width="' + w + '" height="22" rx="11"/><text x="' + w / 2 + '" y="4.5" text-anchor="middle">' + esc(t) + '</text></g>'; })(bad[s.id]) : '') + '</g>';
       });
       var svg = view.querySelector('[data-svg]');
       if (!svg.querySelector('defs')) svg.insertAdjacentHTML('afterbegin', '<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="currentColor" style="color:var(--c-ink)"/></marker></defs>');
@@ -653,7 +653,7 @@
     function zoomAt(f, sx, sy) {
       var c = view.querySelector('[data-canvas]');
       if (sx == null) { sx = c.clientWidth / 2; sy = c.clientHeight / 2; }
-      var nz = Math.max(0.25, Math.min(2, cam.z * f));
+      var nz = Math.max(0.08, Math.min(2, cam.z * f));
       cam.x = sx - (sx - cam.x) * (nz / cam.z); cam.y = sy - (sy - cam.y) * (nz / cam.z); cam.z = nz;
       renderWorld();
     }
@@ -763,7 +763,7 @@
       } else if (x.t === 'music') {
         b = '<div class="st-row"><select data-bind="' + p + 'track" aria-label="Music">' + opt('', 'Stop the music', x.track || '') + soundOptions(x.track, false) + '</select>' +
           '<button class="ui-btn sm" data-a="try-music" data-path="' + p + 'track">' + UI.icon('play') + 'Listen</button></div>' +
-          ((S.sounds || []).length ? '' : '<p class="ui-hint" style="margin:0">Upload your own music in the Sounds tab.</p>');
+          ((S.sounds || []).length ? '' : '<p class="ui-hint" style="margin:0">Upload your own music in the Pictures and sounds tab.</p>');
       } else if (x.t === 'sfx') {
         b = '<div class="st-row"><select data-bind="' + p + 'name">' + soundOptions(x.name, true) + '</select>' +
           '<button class="ui-btn sm" data-a="try-sfx" data-path="' + p + 'name">' + UI.icon('play') + 'Listen</button></div>';

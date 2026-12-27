@@ -175,7 +175,7 @@
     if (R) {
       R.stuck.forEach(function (x) { add(x.scene, 'Readers stuck', 'Test readers came here and every choice was locked.'); });
       R.stops.forEach(function (x) { add(x.scene, x.loop ? 'Endless loop' : 'Dead end', x.loop ? 'The story runs in circles here without anything to choose.' : 'Test readers came here and the story just stopped.'); });
-      R.unseen.forEach(function (id) { if (!(out[id] || []).some(function (h) { return h.word === 'No way in'; })) add(id, R.sure ? 'Never reached' : 'Not found', R.sure ? 'There is a way on the map, but its conditions are never met. Every possible reading was tried.' : 'None of the 1,000 test readers got here.', R.sure ? 'bad' : 'warn'); });
+      R.unseen.forEach(function (id) { if (!(out[id] || []).some(function (h) { return h.word === 'No way in'; })) add(id, R.sure ? 'Never reached' : 'Nobody got here', R.sure ? 'There is a way on the map, but its conditions are never met. Every possible reading was tried.' : 'None of the 1,000 test readers got here.', R.sure ? 'bad' : 'warn'); });
       R.never.forEach(function (x) { add(x.scene, 'Hidden choice', 'This choice never shows up: "' + x.text + '".', R.sure ? 'bad' : 'warn'); });
     }
     void into; return out;

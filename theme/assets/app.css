@@ -400,7 +400,7 @@ html.ui-dark .ui-badge.mint { color: var(--c-accent); }
 .pt-top { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,.12); flex-wrap: wrap; }
 .pt-top h3 { margin: 0; font: 600 1.1rem/1.2 var(--font-display); color: #fff; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pt-top .ui-btn { min-height: 36px; padding: 6px 14px; font-size: .88rem; }
-.pt-body { display: grid; grid-template-columns: 1fr 300px; min-height: 0; }
+.pt-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; min-height: 0; }
 .pt-host { min-height: 0; padding: 12px; }
 .pt-side { border-left: 1px solid rgba(255,255,255,.12); overflow: auto; padding: 14px; font-size: .9rem; display: grid; align-content: start; gap: 14px; background: #0B1026; }
 .pt-side h4 { margin: 0 0 6px; color: #fff; font: 800 .8rem/1 var(--font-body); letter-spacing: .1em; text-transform: uppercase; opacity: .7; }
