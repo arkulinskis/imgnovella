@@ -105,6 +105,7 @@
     if (st.game && (scene.steps || [])[upto] !== st.game) st.game = null;
     return st;
   }
+  ED.stateAt = stateAt;
   ED.preview = function (host, data, scene, upto) {
     var S = data.settings || {}, F = NV.FORMATS[NV.format(S.orientation)], portrait = F.auto ? false : F.p, st = stateAt(data, scene, upto == null ? 9999 : upto);
     var chars = {};
@@ -209,6 +210,7 @@
   ED.publish = function (ctx) {
     // ctx: {story, data, images, save() -> Promise, onDone(story)}
     var items = NVT.lint(ctx.data, ctx.images, ctx.sounds), errors = items.filter(function (i) { return i.lvl === 'error'; });
+    var unknown = ED.unknownFiles(ctx.data, ctx.info).length;
     var st = ctx.story, link = location.origin + location.pathname + '#play/' + st.slug;
     var m = UI.modal('<h2>' + UI.icon('globe') + ' Publish "' + esc(st.title) + '"</h2>' +
       (errors.length ? '<div class="ui-error" style="margin-bottom:12px">Fix ' + UI.plural(errors.length, 'problem') + ' first, so readers don\'t get stuck.</div>' + ED.lintHtml(errors)
@@ -217,22 +219,25 @@
           '<div class="ui-choices" style="grid-template-columns:1fr 1fr;margin:14px 0">' +
           '<label class="ui-choice"><input type="radio" name="vis" value="public" checked><span>' + UI.icon('globe') + '<b>Public</b>&nbsp;· in Discover</span></label>' +
           '<label class="ui-choice"><input type="radio" name="vis" value="unlisted"><span>' + UI.icon('link') + '<b>Unlisted</b>&nbsp;· link only</span></label></div>' +
+          (ctx.data.episodes ? '<p class="small">Readers get <b>episode ' + (ctx.data.settings.released > 1 ? '1 to ' + ctx.data.settings.released : '1') + '</b> of ' + (ctx.data.episodes.length + 1) + '. The rest stays with you.</p>' : '') +
+          (unknown ? '<div class="ui-error" style="margin-bottom:12px"><b>' + UI.plural(unknown, 'picture or sound', 'pictures or sounds') + '</b> without a complete origin. Say who made them, so the credits are right. <button type="button" class="ui-btn sm" data-origin>Fill it in</button></div>' : '') +
           '<div class="ui-row end"><button class="ui-btn ghost" data-close>Not yet</button><button class="ui-btn primary" data-go-pub>' + UI.icon('sparkle') + (st.status === 'draft' ? 'Publish' : 'Publish changes') + '</button></div>'), { wide: errors.length > 0 });
     m.el.addEventListener('click', function (e) {
       var l = e.target.closest('[data-lint]');
       if (l) { m.close(); if (ctx.onLint) ctx.onLint(errors[+l.getAttribute('data-lint')]); return; }
+      if (e.target.closest('[data-origin]')) { m.close(); ctx.onOrigin(); return; }
       var b = e.target.closest('[data-go-pub]');
       if (!b) return;
       var vis = (m.el.querySelector('[name=vis]:checked') || {}).value || 'public';
-      UI.busy(b, UI.api('publish_story', st.id, vis, ctx.data)).then(function (r) {
-        ctx.onDone(r.story);
+      UI.busy(b, UI.api('publish_story', st.id, vis, ctx.data, ctx.info.rev)).then(function (r) {
+        ctx.onDone(r.story, r.rev);
         m.el.innerHTML = '<button class="ui-btn ghost icon ui-modal-x" data-close aria-label="Close">' + UI.icon('x') + '</button>' +
           '<div style="text-align:center"><div style="font-size:3rem;line-height:1">🌸</div><h2 style="padding:0">It\'s live!</h2><p class="muted">' +
           (vis === 'public' ? 'Your novel is in Discover. Share the link too:' : 'Anyone with this link can play it:') + '</p></div>' +
           '<div class="share-box"><input type="text" readonly value="' + esc(link) + '"><button class="ui-btn primary" data-copy>' + UI.icon('copy') + 'Copy</button></div>' +
           '<div class="ui-row end" style="margin-top:16px"><a class="ui-btn" href="#play/' + esc(st.slug) + '" data-close>' + UI.icon('play') + 'Play it</a><button class="ui-btn ghost" data-close>Done</button></div>';
         m.el.querySelector('[data-copy]').onclick = function () { ED.copy(link); };
-      });
+      }, function (err) { if (!(err.result && err.result.conflict)) throw err; m.close(); ctx.onConflict(); });
     });
   };
   /* try a mini-game from the editor */
@@ -270,6 +275,7 @@
         return '<label class="ui-choice"><input type="radio" name="shape" value="' + o[0] + '"' + (o[0] === 'auto' ? ' checked' : '') + '><span><i style="' + o[2] + '"></i>' + o[1] + (o[0] === own ? ' <small class="muted">(your novel)</small>' : '') + (o[0] === 'auto' ? ' <small class="muted">(recommended)</small>' : '') + '</span></label>';
       }).join('') + '</div></div>' +
       '<label class="ui-field"><span>License line <em>(shown in the file and credits)</em></span><input type="text" name="license" maxlength="160" value="© ' + year + ' ' + esc(ctx.me.name) + '. All rights reserved."></label>' +
+      (ctx.data.episodes ? '<label class="ui-check"><input type="checkbox" name="whole"> Include every episode, also those that aren\'t out yet</label>' : '') +
       '<label class="ui-check"><input type="checkbox" name="branding"' + (pro ? '' : ' checked disabled') + '> Show "Made with ImgNovella" on the title screen' + (pro ? '' : ' <span class="ui-badge brand">Pro can turn this off</span>') + '</label>' +
       '<div data-prog hidden><div class="ex-progress"><i></i></div><p class="small muted" data-prog-t style="margin-top:6px"></p></div>' +
       '<div class="ui-row end"><button type="button" class="ui-btn ghost" data-close>Close</button><button class="ui-btn primary" type="submit">' + UI.icon('download') + 'Download</button></div></form>' +
@@ -279,7 +285,7 @@
       '<li>Upload the .zip and tick <b>This file will be played in the browser</b>.</li>' +
       '<li>Set the viewport to <b data-view>' + NV.FORMATS.auto.view.join(' × ') + '</b> and turn on the <b>Fullscreen button</b> (and <b>Mobile friendly</b> for phones and tablets).</li>' +
       '<li>Choose <b>Paid</b> (or "Pay what you want") under Pricing. Readers who buy can also download the file.</li>' +
-      '<li>Add your cover (630 × 500 works best on itch), a few screenshots from Playtest, and content warnings.</li></ol></details>' +
+      '<li>Add your cover, screenshots and text: the <b>Shop kit</b> in the Release tab makes them. Add content warnings yourself.</li></ol></details>' +
       '<details><summary>Sell it on Gumroad, Ko-fi or Payhip</summary><ol>' +
       '<li>Create a digital product and upload the .html (or the .zip).</li>' +
       '<li>Tell buyers: "Download, then double-click to play in your browser. Saves stay on your device."</li>' +
@@ -298,7 +304,7 @@
       var v = UI.formData(form), btn = form.querySelector('[type=submit]');
       var prog = m.el.querySelector('[data-prog]'), bar = prog.querySelector('i'), t = m.el.querySelector('[data-prog-t]');
       prog.hidden = false; t.textContent = 'Gathering pictures…';
-      var data = JSON.parse(JSON.stringify(ctx.data));
+      var data = NVT.forReaders(ctx.data, { all: !!v.whole });
       if (v.license) data.settings.credits = (data.settings.credits ? data.settings.credits + '\n\n' : '') + v.license;
       var meta = { title: st.title, author: ctx.me.name, blurb: st.blurb, slug: st.slug };
       var work = NVT.buildGame(meta, data, { branding: pro ? !!v.branding : true, license: v.license, format: NV.format(v.shape || 'auto') }, function (d, n) {
@@ -323,7 +329,7 @@
 (function () {
   'use strict';
   var esc = UI.esc;
-  var TABS = [['map', 'Map', 'map'], ['write', 'Write', 'edit'], ['cast', 'Cast', 'users'], ['pics', 'Pictures', 'image'], ['sounds', 'Sounds', 'music'], ['vars', 'Variables', 'sliders'], ['routes', 'Routes', 'flag'], ['notes', 'Notes', 'chat'], ['settings', 'Settings', 'gear']];
+  var TABS = [['map', 'Map', 'map'], ['write', 'Write', 'edit'], ['text', 'Text', 'book'], ['cast', 'Cast', 'users'], ['pics', 'Pictures and sounds', 'image'], ['sounds', '', 'music'], ['vars', 'Variables', 'sliders'], ['routes', 'Routes', 'jump'], ['notes', 'Notes', 'chat'], ['settings', 'Settings', 'gear'], ['release', 'Release', 'flag']];
   var POS_LABELS = [['farleft', 'Far left'], ['left', 'Left'], ['center', 'Centre'], ['right', 'Right'], ['farright', 'Far right']];
   var ACCENTS = ['#ff4f8b', '#ff9a3c', '#ffd24a', '#3cc6c0', '#8fe3df', '#8a7ad6', '#5b8def', '#2a2238'];
 
@@ -334,7 +340,7 @@
     var tab = TABS.some(function (t) { return t[0] === ctx.args[1]; }) ? ctx.args[1] : 'map';
     var selId = ctx.args[2] || null, selStep = null;
     var S = null, D = null;  // S = server reply (story, images, limits); D = the story document being edited
-    var dirty = false, saving = false, saveT = null, undo = [], redo = [], lastJson = '', lastPush = 0, openCho = {};
+    var clash = false, dirty = false, saving = false, saveT = null, undo = [], redo = [], lastJson = '', lastPush = 0, openCho = {};
     var cam = { x: 0, y: 0, z: 1, fitted: false }, drag = null, pan = null;
     var part = null;  // what nv-routes.js (Routes, Notes) or the 3D map put on the page: {click(act, el), destroy()}
     var map3d = false; try { map3d = localStorage.getItem('nved-map3d') === '1'; } catch (e) { /* private window: flat map */ }
@@ -348,6 +354,8 @@
         if (row) { row.scrollIntoView({ block: 'center' }); var box = row.querySelector('textarea') || row.querySelector('select, input'); if (box) box.focus({ preventScroll: true }); }
         else if (key) UI.toast('That line was deleted or rewritten since. This is its scene.');
       },
+      put: function (fn) { lastPush = 0; fn(D); change(); lastPush = 0; },   // one change = one undo step
+      touch: function () { change(); },
       walk: function (route) { ED.playtest(D, { title: S.story.title, slug: S.story.slug, author: ctx.me.name, routeSeq: route }, D.start, afterPlaytest); }
     };
 
@@ -382,7 +390,8 @@
     }
     function poseOptions(cid, sel, keep) {
       var c = charById(cid);
-      return (keep ? opt('', keep, sel || '') : '') + (c ? (c.poses || []).map(function (p) { return opt(p.name, p.name, sel); }).join('') : '');
+      var have = c ? (c.poses || []).map(function (p) { return p.name; }) : [], more = (D.moods || []).concat(sel || []).filter(function (m, i, a) { return m && have.indexOf(m) < 0 && a.indexOf(m) === i; });
+      return (keep ? opt('', keep, sel || '') : '') + (c ? have.map(function (p) { return opt(p, p, sel); }).concat(more.map(function (m) { return opt(m, m + ' (no picture)', sel); })).join('') : '');
     }
     function varOptions(sel, type) {
       return opt('', 'Choose…', sel || '') + (D.vars || []).filter(function (v) { return !type || v.type === type; }).map(function (v) { return opt(v.name, v.name, sel); }).join('');
@@ -421,11 +430,11 @@
     }
     function save() {
       clearTimeout(saveT);
-      if (!dirty || saving) return Promise.resolve();
+      if (!dirty || saving || clash) return Promise.resolve();
       saving = true; dirty = false;
       status('', 'Saving…');
-      return UI.apiQuiet('save_story', id, D).then(function (r) {
-        saving = false;
+      return UI.apiQuiet('save_story', id, D, S.rev).then(function (r) {
+        saving = false; S.rev = r.rev;
         S.story.stats = r.stats;
         if (S.story.status !== 'draft') S.story.changes = true;
         status('ok', 'Saved');
@@ -433,10 +442,33 @@
         if (dirty) saveT = setTimeout(save, 800);
       }, function (err) {
         saving = false; dirty = true;
+        if (err.result && err.result.conflict) { conflict(); return; }
         status('bad', 'Not saved: ' + err.message);
         saveT = setTimeout(save, 6000);
       });
     }
+    /* Another window (or Claude) saved this novel since it was opened here. Nothing is lost either way: the version that is not
+       chosen stays one undo step away. */
+    function conflict() {
+      if (clash) return;
+      clash = true; status('bad', 'Changed in another window');
+      UI.api('get_story', id).then(function (r) {
+        var theirs = JSON.stringify(r.data), done = false, a = NVT.stats(D), b = NVT.stats(r.data);
+        function line(x) { return UI.plural(x.scenes, 'scene') + ', ' + UI.plural(x.lines, 'line') + ', ' + x.words + ' words'; }
+        function use(mine) {
+          done = true; m.close(); clash = false;
+          undo.push(mine ? theirs : JSON.stringify(D)); redo = [];
+          S = Object.assign(S, r, { sounds: r.sounds || [] });
+          if (!mine) { D = r.data; dirty = false; } else dirty = true;
+          lastJson = JSON.stringify(D); lastPush = 0; tidyDoc(); drawShell(); drawTab();
+          if (mine) save(); else status('ok', 'Newer version loaded');
+          UI.toast((mine ? 'Your version is saved. ' : 'Loaded. ') + 'The undo button brings the other one back.', 'ok');
+        }
+        var m = UI.modal('<h2>This novel was changed somewhere else</h2><p>Another window, another device or your Claude saved it while it was open here. Which version should go on?</p><div class="cf"><button type="button" class="ui-btn" data-v="theirs"><b>The newer one</b><small>' + line(b) + ', saved ' + esc(UI.ago(r.story.updated)) + '</small></button><button type="button" class="ui-btn" data-v="mine"><b>The one in this window</b><small>' + line(a) + '</small></button></div><p class="small muted">The other version stays one undo step away until you leave the editor.</p>', { onclose: function () { if (!done) { clash = false; dirty = true; status('bad', 'Not saved: changed in another window'); } } });
+        m.el.addEventListener('click', function (e) { var v = e.target.closest('[data-v]'); if (v) use(v.getAttribute('data-v') === 'mine'); });
+      }, function () { clash = false; saveT = setTimeout(save, 6000); });
+    }
+    function tidyDoc() { S.sounds = S.sounds || []; D.chars = D.chars || []; D.vars = D.vars || []; D.scenes = D.scenes || []; D.settings = D.settings || {}; }
     function doUndo(back) {
       var from = back ? redo : undo, to = back ? undo : redo;
       if (!from.length) { UI.toast(back ? 'Nothing to redo' : 'Nothing to undo'); return; }
@@ -463,7 +495,7 @@
         '<button class="ui-btn" data-a="claude" title="Rewrite this novel with your own Claude">' + UI.icon('wand') + '<span class="lbl">Claude</span></button>' +
         '<button class="ui-btn" data-a="export">' + UI.icon('download') + '<span class="lbl">Package &amp; sell</span></button>' +
         '<button class="ui-btn primary" data-a="publish">' + UI.icon('globe') + 'Publish</button></div></div>' +
-        '<nav class="ui-tabs ed-tabs">' + TABS.map(function (t) {
+        '<nav class="ui-tabs ed-tabs">' + TABS.filter(function (t) { return t[1]; }).map(function (t) {
           return '<a href="#" data-tab="' + t[0] + '" class="' + (t[0] === tab ? 'on' : '') + '">' + UI.icon(t[2]) + t[1] + '</a>';
         }).join('') + '</nav><div data-body></div></div>';
       drawStatus(); updateCheck();
@@ -481,12 +513,12 @@
       el.innerHTML = items.length ? ' <span class="count' + (errs ? '' : ' warn') + '">' + items.length + '</span>' : '';
     }
     function drawTab() {
-      Array.prototype.forEach.call(view.querySelectorAll('[data-tab]'), function (a) { a.classList.toggle('on', a.getAttribute('data-tab') === tab); });
+      Array.prototype.forEach.call(view.querySelectorAll('.ed-tabs [data-tab]'), function (a) { var on = a.getAttribute('data-tab') === (tab === 'sounds' ? 'pics' : tab); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
       var body = view.querySelector('[data-body]');
       if (!body) return;
       if (selId && sceneIdx(selId) < 0) selId = null;
       if (part) { part.destroy(); part = null; }
-      ({ map: drawMap, write: drawWrite, cast: drawCast, pics: drawPics, sounds: drawSounds, vars: drawVars, routes: drawRoutes, notes: drawNotes, settings: drawSettings })[tab](body);
+      ({ map: drawMap, write: drawWrite, cast: drawCast, pics: drawPics, sounds: drawSounds, vars: drawVars, routes: drawRoutes, notes: drawNotes, settings: drawSettings, text: drawText, release: drawRelease })[tab](body);
       setUrl();
     }
     function afterPlaytest() { if (tab === 'routes') drawTab(); }
@@ -505,7 +537,10 @@
         '<aside class="mp-side" data-side></aside></div>';
       if (!cam.fitted) { fitMap(); cam.fitted = true; }
       renderWorld(); drawSide();
+      lab.onchange = function () { if (tab === 'map') { if (!lab.busy) renderWorld(); drawSide(); } };
+      part = { click: function () { return false; }, destroy: function () { lab.onchange = null; } };
     }
+    function holes() { return NVT.holes(D, NVT.lint(D, S.images, S.sounds), lab.report && !lab.stale() ? lab.report : null); }
     /* The same map as an object to turn (nv-story3d.js): click a scene, the panel beside it is the same as on the flat map */
     function drawMap3d(body) {
       body.innerHTML = '<div class="mp"><div class="mp-canvas mp-3d"><div class="n3-host" data-n3></div><div class="mp-tools"><button class="ui-btn primary" data-a="scene-new">' + UI.icon('plus') + 'Scene</button>' +
@@ -539,8 +574,7 @@
       if (tab === 'map' && map3d && part) { drawTab(); return; }   // the 3D map is rebuilt from the story
       var w = view.querySelector('[data-world]');
       if (!w) return;
-      var lint = NVT.lint(D, S.images, S.sounds), bad = {};
-      lint.forEach(function (i) { if (i.scene && i.lvl === 'error') bad[i.scene] = 1; });
+      var bad = holes();
       var edges = '', nodes = '';
       D.scenes.forEach(function (s) {
         NVT.targets(s).forEach(function (t, ti) {
@@ -556,6 +590,10 @@
             (label && cam.z > 0.55 ? '<rect x="' + (mx - label.length * 3.3 - 8) + '" y="' + (my - 10 + ti * 0) + '" width="' + (label.length * 6.6 + 16) + '" height="20" rx="10"/><text x="' + mx + '" y="' + (my + 4) + '" text-anchor="middle">' + esc(label) + '</text>' : '') + '</g>';
         });
       });
+      D.scenes.forEach(function (s) {   // a choice without a target: an open end you can see
+        var open = (s.choices || []).filter(function (c) { return !c.to || !scene(c.to); }).length;
+        for (var i = 0; i < Math.min(open, 4); i++) { var ox = s.x + (i - (Math.min(open, 4) - 1) / 2) * 44, oy = s.y + NH / 2; edges += '<g class="mp-e open"><path d="M' + ox + ' ' + oy + ' v34"/><circle cx="' + ox + '" cy="' + (oy + 44) + '" r="10"/><text x="' + ox + '" y="' + (oy + 48.5) + '" text-anchor="middle">?</text></g>'; }
+      });
       D.scenes.forEach(function (s) {
         var e = s.ending, st = NVT.stats({ scenes: [s] });
         var sub = e ? '★ ' + (NV.ENDING_KINDS[e.kind] || 'Ending') : st.lines + ' lines · ' + (s.choices || []).length + ' choices';
@@ -565,12 +603,18 @@
           '<rect class="box" x="' + (-NW / 2) + '" y="' + (-NH / 2) + '" width="' + NW + '" height="' + NH + '" rx="18"/>' +
           '<text class="t" x="0" y="-4" text-anchor="middle">' + esc(name) + '</text><text class="s" x="0" y="17" text-anchor="middle">' + esc(sub) + '</text>' +
           (s.id === D.start ? '<g class="badge" transform="translate(' + (-NW / 2 + 14) + ' ' + (-NH / 2 - 8) + ')"><rect x="0" y="-9" width="48" height="18" rx="9"/><text x="24" y="4" text-anchor="middle">START</text></g>' : '') +
-          (bad[s.id] ? '<circle class="warn" cx="' + (NW / 2 - 6) + '" cy="' + (-NH / 2 + 6) + '" r="8"/>' : '') + '</g>';
+          (bad[s.id] ? (function (h) { var t = h[0].word + (h.length > 1 ? ' +' + (h.length - 1) : ''), w = t.length * 7.2 + 20; return '<g class="hole ' + h[0].tone + '" transform="translate(' + (NW / 2 + 6 - w) + ' ' + (-NH / 2) + ')"><title>' + esc(h.map(function (x) { return x.why; }).join(' ')) + '</title><rect x="0" y="-11" width="' + w + '" height="22" rx="11"/><text x="' + w / 2 + '" y="4.5" text-anchor="middle">' + esc(t) + '</text></g>'; })(bad[s.id]) : '') + '</g>';
       });
       var svg = view.querySelector('[data-svg]');
       if (!svg.querySelector('defs')) svg.insertAdjacentHTML('afterbegin', '<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="currentColor" style="color:var(--c-ink)"/></marker></defs>');
       w.innerHTML = edges + nodes;
       applyCam();
+    }
+    function holesHtml() {
+      var h = holes(), ids = D.scenes.filter(function (s) { return h[s.id]; }), fresh = lab.report && !lab.stale();
+      return '<div class="ui-card mp-holes"><h3>' + (ids.length ? UI.plural(ids.length, 'scene') + ' with a hole' : 'No holes') + '</h3>' +
+        (ids.length ? '<ul class="mp-links">' + ids.slice(0, 30).map(function (s) { return '<li><a data-a="select" data-id="' + esc(s.id) + '" role="button" tabindex="0">' + esc(s.name) + '</a> <span class="' + h[s.id][0].tone + '">' + esc(h[s.id].map(function (x) { return x.word; }).join(', ')) + '</span></li>'; }).join('') + '</ul>' + (ids.length > 30 ? '<p class="small muted">and ' + (ids.length - 30) + ' more.</p>' : '') : '') +
+        (lab.busy ? '<p class="small" role="status">The test readers are walking every path...</p>' : fresh ? '<p class="small muted" style="margin:10px 0 0">Checked with 1,000 test readers who follow your conditions.</p>' : D.scenes.length ? '<p class="small muted" style="margin:10px 0">Doors that never open only show when somebody tries them.</p><button class="ui-btn sm" data-a="map-lab">' + UI.icon('users') + 'Try every door</button>' : '') + '</div>';
     }
     function drawSide() {
       var side = view.querySelector('[data-side]');
@@ -580,7 +624,7 @@
         var st = NVT.stats(D);
         side.innerHTML = '<div class="ui-card"><h3>Your story map</h3><p class="muted small">' + (map3d ? 'Each picture is a scene, each lantern an ending. Drag to turn the story, click a scene to see it here. Dark pictures are scenes you haven\'t playtested yet.' : 'Each card is a scene. Lines show where choices lead. Drag cards to arrange them; tap one to see it here, double-tap to write it.') + '</p>' +
           '<div class="mp-stats"><div><b>' + st.scenes + '</b><span>scenes</span></div><div><b>' + st.choices + '</b><span>choices</span></div><div><b>' + st.endings + '</b><span>endings</span></div>' +
-          '<div><b>' + st.words + '</b><span>words</span></div><div><b>' + st.lines + '</b><span>lines</span></div><div><b>~' + st.minutes + '</b><span>min read</span></div></div></div>' +
+          '<div><b>' + st.words + '</b><span>words</span></div><div><b>' + st.lines + '</b><span>lines</span></div><div><b>~' + st.minutes + '</b><span>min read</span></div></div></div>' + holesHtml() +
           '<div class="ui-card"><h3>Tips</h3><ul class="cheat" style="padding-left:18px;margin:0">' +
           '<li><b>Branch:</b> select a scene, then "Add a choice to a new scene".</li><li><b>Endings:</b> mark final scenes as endings. Readers collect them.</li>' +
           '<li><b>Small changes:</b> give a single line a condition (Write tab) instead of copying the whole scene.</li><li><b>Loops:</b> "once" choices make "ask about…" menus that empty as you go.</li></ul></div>';
@@ -589,7 +633,7 @@
       var into = D.scenes.filter(function (o) { return NVT.targets(o).some(function (t) { return t.to === s.id; }); });
       var outs = NVT.targets(s);
       side.innerHTML = '<div class="ui-card">' + (s.id === D.start ? '<span class="ui-badge mint">Start</span> ' : '') + (s.ending ? '<span class="ui-badge k-' + s.ending.kind + '"><span class="nv-kind"></span>' + esc(NV.ENDING_KINDS[s.ending.kind]) + '</span>' : '') +
-        '<h3 style="margin-top:6px">' + esc(s.name) + '</h3><p class="muted small" style="margin:0">' + UI.plural(NVT.stats({ scenes: [s] }).lines, 'line') + ' · ' + UI.plural((s.choices || []).length, 'choice') + '</p>' +
+        '<h3 style="margin-top:6px">' + esc(s.name) + '</h3><p class="muted small" style="margin:0">' + UI.plural(NVT.stats({ scenes: [s] }).lines, 'line') + ' · ' + UI.plural((s.choices || []).length, 'choice') + '</p>' + (holes()[s.id] || []).map(function (h) { return '<p class="mp-why ' + h.tone + '"><b>' + esc(h.word) + '.</b> ' + esc(h.why) + '</p>'; }).join('') +
         (outs.length ? '<h4 style="margin:14px 0 0">Leads to</h4><ul class="mp-links">' + outs.map(function (t) {
           var o = scene(t.to);
           return '<li>' + (t.kind === 'choice' ? '›' : t.kind === 'jump' ? '⤳' : '↓') + ' <span>' + (t.kind === 'choice' ? '“' + esc(NV.plain(t.label, {})) + '” → ' : t.kind === 'jump' ? esc(t.label) + ' → ' : 'then → ') + '<a data-a="select" data-id="' + esc(t.to) + '">' + esc(o ? o.name : '?') + '</a></span></li>';
@@ -846,7 +890,7 @@
                 (ps.img ? '<img class="nv-thumb contain" alt="" src="' + esc(NVT.img(ps.img)) + '">' : '<span class="nv-thumb" style="display:grid;place-items:center">' + UI.icon('image') + '</span>') + '</button>' +
                 '<input type="text" data-bind="' + pp + 'name" maxlength="40" value="' + esc(ps.name) + '" aria-label="Expression name"><button class="ui-btn ghost icon sm x" data-a="pose-del" data-i="' + ci + '" data-j="' + pi + '" aria-label="Remove">' + UI.icon('x') + '</button></div>';
             }).join('') + '<button type="button" class="nv-drop" style="padding:10px;display:grid;place-items:center;gap:4px" data-a="pose-add" data-i="' + ci + '">' + UI.icon('plus') + '<span class="small">Expression</span></button></div></div>';
-        }).join('') + '</div>' : '<div class="ui-empty">' + UI.icon('users') + '<h3>No characters yet</h3><p>Narration works without any. Add characters to give them names, colours and expressions.</p></div>');
+        }).join('') + '</div>' : '<div class="ui-empty">' + UI.icon('users') + '<h3>No characters yet</h3><p>Narration works without any. Add characters to give them names, colours and expressions.</p></div>') + ED.moodGrid(D);
     }
 
     /* ------------------------------------------------------------ PICTURES */
@@ -867,7 +911,7 @@
     }
     function drawPics(body) {
       var L = S.limits, n = S.images.length;
-      body.innerHTML = '<div class="plan-bar"><div><h2 style="margin:0">Pictures</h2><p class="muted" style="margin:4px 0 0">' + esc(L.label) + ' plan: pictures up to <b>' + L.short + ' × ' + L.long + '</b> px (either way round). Bigger ones are shrunk automatically.</p></div>' +
+      body.innerHTML = filesSwitch() + '<div class="plan-bar"><div><h2 style="margin:0">Pictures</h2><p class="muted" style="margin:4px 0 0">' + esc(L.label) + ' plan: pictures up to <b>' + L.short + ' × ' + L.long + '</b> px (either way round). Bigger ones are shrunk automatically.</p></div>' +
         '<div class="ui-row"><div class="meter"><i style="width:' + Math.min(100, n / L.images * 100) + '%"></i></div><span class="small"><b>' + n + '</b> of ' + L.images + '</span>' +
         (L.plan === 'pro' ? '<span class="ui-badge brand">Pro</span>' : '<a class="ui-btn sm" href="#pro" data-go="pro">' + UI.icon('star') + 'Go Pro</a>') + '</div></div>' +
         '<label class="nv-drop" data-drop>' + UI.icon('upload') + '<div><b>Drop pictures here</b> or tap to choose</div><div class="small">PNG, JPEG or WebP. Upload as <select data-upkind style="width:auto;min-height:32px;padding:3px 8px;display:inline-block" onclick="event.stopPropagation()">' +
@@ -902,7 +946,7 @@
     function kbText(kb) { return kb >= 1024 ? (Math.round(kb / 102.4) / 10) + ' MB' : kb + ' KB'; }
     function drawSounds(body) {
       var L = S.limits, list = S.sounds || [], n = list.length;
-      body.innerHTML = '<div class="plan-bar"><div><h2 style="margin:0">Sounds</h2><p class="muted" style="margin:4px 0 0">Your own music and sound effects. ' + esc(L.label) + ' plan: up to <b>' + kbText(L.sound_kb) + '</b> per file (MP3, OGG, WAV or M4A; MP3 keeps files small).</p></div>' +
+      body.innerHTML = filesSwitch() + '<div class="plan-bar"><div><h2 style="margin:0">Sounds</h2><p class="muted" style="margin:4px 0 0">Your own music and sound effects. ' + esc(L.label) + ' plan: up to <b>' + kbText(L.sound_kb) + '</b> per file (MP3, OGG, WAV or M4A; MP3 keeps files small).</p></div>' +
         '<div class="ui-row"><div class="meter"><i style="width:' + Math.min(100, n / L.sounds * 100) + '%"></i></div><span class="small"><b>' + n + '</b> of ' + L.sounds + '</span>' +
         (L.plan === 'pro' ? '<span class="ui-badge brand">Pro</span>' : '<a class="ui-btn sm" href="#pro" data-go="pro">' + UI.icon('star') + 'Go Pro</a>') + '</div></div>' +
         '<label class="nv-drop" data-drop="snd">' + UI.icon('music') + '<div><b>Drop sound files here</b> or tap to choose</div><div class="small">Upload as <select data-sndkind style="width:auto;min-height:32px;padding:3px 8px;display:inline-block" onclick="event.stopPropagation()">' +
@@ -959,6 +1003,9 @@
     /* ------------------------------------------------------------ ROUTES and NOTES: nv-routes.js draws them */
     function drawRoutes(body) { part = ED.routesTab(env, body); }
     function drawNotes(body) { part = ED.notesTab(env, body); }
+    function drawText(body) { if (NVL.keys(D)) change(true); part = ED.textTab(env, body); }
+    function drawRelease(body) { part = ED.releaseTab(env, body); }
+    function filesSwitch() { return '<div class="ui-seg" role="group" aria-label="Pictures or sounds" style="margin-bottom:18px"><button type="button" data-tab="pics" class="' + (tab === 'pics' ? 'on' : '') + '">Pictures</button><button type="button" data-tab="sounds" class="' + (tab === 'sounds' ? 'on' : '') + '">Sounds</button></div>'; }
 
     /* ------------------------------------------------------------ SETTINGS */
     function drawSettings(body) {
@@ -1074,6 +1121,18 @@
         change(); if (setk !== 'cps') drawTab(); return;
       }
       if (el.getAttribute('data-set-root') === 'start') { D.start = el.value; change(); return; }
+      if (el.hasAttribute('data-mood')) {
+        var mo = D.moods[+el.getAttribute('data-mood')], mt = el.value.trim();
+        if (!mt || D.moods.some(function (m) { return m === mt && m !== mo; })) { if (mt !== mo) UI.toast(mt ? 'That mood is already on the list.' : 'A mood needs a name.', 'error'); el.value = mo; return; }
+        if (mt !== mo) { env.put(function (d) { ED.renameMood(d, mo, mt); }); drawTab(); UI.toast('Renamed in every line', 'ok'); }
+        return;
+      }
+      var pn = /^chars\.(\d+)\.poses\.(\d+)\.name$/.exec(path || '');
+      if (pn && el._was && el.value.trim() && el._was !== el.value) {   // lines that used the old name follow
+        var pc = D.chars[+pn[1]], was_ = el._was; el._was = el.value;
+        if (!pc.poses.some(function (p) { return p.name === was_; })) { D.scenes.forEach(function (o) { (o.steps || []).forEach(function (x) { if (x.pose === was_ && (x.who === pc.id || x.char === pc.id)) x.pose = el.value; }); }); change(); }
+        return;
+      }
       if (el.hasAttribute('data-varname')) { renameVar(+el.getAttribute('data-varname'), el.value.trim(), el); return; }
       if (el.hasAttribute('data-vartype')) {
         var vd = D.vars[+el.getAttribute('data-vartype')];
@@ -1104,6 +1163,7 @@
       if (d.matches && d.matches('details[data-cid]')) openCho[d.getAttribute('data-cid')] = d.open;
     }, true);
     view.addEventListener('focusin', function (e) {
+      if (/\.poses\.\d+\.name$/.test(e.target.getAttribute('data-bind') || '')) e.target._was = e.target.value;
       var row = e.target.closest('[data-step]');
       if (row && tab === 'write') {
         var i = +row.getAttribute('data-step');
@@ -1116,6 +1176,7 @@
       }
     });
     view.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && e.target.matches('a[data-a][role=button]')) { e.target.click(); return; }
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.closest('.st-say')) {
         e.preventDefault();
         selStep = +e.target.closest('[data-step]').getAttribute('data-step');
@@ -1123,7 +1184,7 @@
       }
     });
     function onKey(e) {
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z' || e.key === 'y') && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !document.querySelector('.pt')) {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z' || e.key === 'y') && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.target.isContentEditable && !document.querySelector('.pt')) {
         e.preventDefault(); doUndo(e.key === 'y' || e.shiftKey);
       }
       if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save().then(function () { if (!dirty && !saving) UI.toast('Saved', 'ok'); }); }
@@ -1178,6 +1239,7 @@
       if (part && part.click && part.click(act, a)) return;
       switch (act) {
         case 'map-3d': setMap3d(true); break;
+        case 'map-lab': lab.run(); drawSide(); break;
         case 'map-flat': setMap3d(false); break;
         case 'copy-embed': ED.copyText(view.querySelector('[data-embed-code]').value, 'Code copied'); break;
         case 'undo': doUndo(false); break;
@@ -1199,7 +1261,8 @@
         case 'export': ED.exportGame({ story: S.story, data: D, images: S.images, sounds: S.sounds, limits: S.limits, me: ctx.me }); break;
         case 'publish':
           save().then(function () {
-            ED.publish({ story: S.story, data: D, images: S.images, sounds: S.sounds, onDone: function (st) { S.story = st; S.story.changes = false; drawStatus(); if (tab === 'settings') drawTab(); },
+            if (dirty || clash) return;   // not saved (yet): the reason is on screen
+            ED.publish({ story: S.story, data: D, images: S.images, sounds: S.sounds, info: S, onOrigin: function () { goTab('release'); }, onConflict: conflict, onDone: function (st, rev) { S.story = st; S.rev = rev; S.story.changes = false; drawStatus(); if (tab === 'settings' || tab === 'release') drawTab(); },
               onLint: function (it) { if (it.scene) goTab('write', it.scene); } });
           });
           break;
@@ -1330,6 +1393,17 @@
           });
           break;
         }
+        case 'mood-start': env.put(function (d) { d.moods = ED.moodsOf(d); if (!d.moods.length) d.moods = ['neutral', 'happy', 'sad', 'angry']; }); drawTab(); break;
+        case 'mood-add': { var mk = 1; while (D.moods.indexOf('mood ' + mk) >= 0) mk++; env.put(function (d) { d.moods.push('mood ' + mk); }); drawTab(); var mi = view.querySelectorAll('[data-mood]'); mi[mi.length - 1].focus(); mi[mi.length - 1].select(); break; }
+        case 'mood-del': env.put(function (d) { d.moods.splice(i, 1); if (!d.moods.length) delete d.moods; }); drawTab(); break;
+        case 'mood-pic': {
+          var mc_ = D.chars[i], mn = a.getAttribute('data-m');
+          ED.pickImage({ kind: 'sprite', images: S.images, upload: upload, title: mc_.name + ', ' + mn }).then(function (key) {
+            if (!key) return;
+            env.put(function () { var ps_ = mc_.poses.filter(function (p) { return p.name === mn; })[0]; if (ps_) ps_.img = key; else mc_.poses.push({ name: mn, img: key }); }); drawTab();
+          });
+          break;
+        }
         case 'pose-del': D.chars[i].poses.splice(j, 1); change(); drawTab(); break;
         case 'cast-starter': {
           var mm = UI.modal('<h2>Starter cast</h2><p class="muted">Ready-made characters with expressions, free to use.</p><div class="ui-list">' + NVT.STARTER_CAST.map(function (c, ci) {
@@ -1389,8 +1463,7 @@
     });
 
     var ready = UI.api('get_story', id).then(function (r) {
-      S = r; D = r.data; S.sounds = S.sounds || [];
-      D.chars = D.chars || []; D.vars = D.vars || []; D.scenes = D.scenes || []; D.settings = D.settings || {};
+      S = r; D = r.data; tidyDoc();
       lastJson = JSON.stringify(D);
       document.title = S.story.title + ' · ' + UI.config.name;
       drawShell(); drawTab();
@@ -1403,7 +1476,7 @@
         if (part) { part.destroy(); part = null; }
         lab.stop();
         NV.audio.music('');
-        if (dirty && D) { clearTimeout(saveT); UI.apiQuiet('save_story', id, D).catch(function () { UI.toast('Your last edits may not be saved.', 'error'); }); }
+        if (dirty && D) { clearTimeout(saveT); UI.apiQuiet('save_story', id, D, S.rev).catch(function (e) { UI.toast(e.result && e.result.conflict ? 'Your last edits were not saved: this novel was changed in another window.' : 'Your last edits may not be saved.', 'error'); }); }
       }
     };
   });

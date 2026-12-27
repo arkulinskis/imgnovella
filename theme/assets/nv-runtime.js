@@ -303,6 +303,8 @@ function NovellaRuntime() {
       beep: function (f, d) { if (!ok()) return; tone(fx, f, ctx.currentTime + 0.01, d || 0.12, { v: 0.16, wave: 'triangle' }); },
       volume: function (v) { if (v) { if (v.music != null) vols.music = v.music; if (v.sfx != null) vols.sfx = v.sfx; apply(); } return vols; },
       unlock: function () { ok(); },
+      /* what is playing, as a stream to record (the trailer in the editor's shop kit) */
+      tap: function () { if (!ok() || !ctx.createMediaStreamDestination) return null; var d = ctx.createMediaStreamDestination(); master.connect(d); return { stream: d.stream, stop: function () { try { master.disconnect(d); } catch (e) {} } }; },
       stop: function () { this.music(''); }
     };
   })();

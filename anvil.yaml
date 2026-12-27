@@ -1000,7 +1000,7 @@ native_deps:
     <meta name="apple-mobile-web-app-capable" content="yes">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
     <link id="ui-favicon" rel="icon" type="image/svg+xml" href="_/theme/icon.svg?v=71d6323863">
     <link rel="apple-touch-icon" href="_/theme/icon-180.png?v=30b59be239">
     <script>
@@ -1021,14 +1021,17 @@ native_deps:
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="qz375dr" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=74240e1287">
     <link rel="stylesheet" href="_/theme/app.css?v=de6ab61bc6">
-    <link rel="stylesheet" href="_/theme/nv-nd.css?v=ec155dac0a">
+    <link rel="stylesheet" href="_/theme/nv-nd.css?v=dcdb0b5b8f">
     <script src="_/theme/app-kit.js?v=7f0b8a1181"></script>
     <script src="_/theme/nv-kit.js?v=bdc572dff4"></script>
-    <script src="_/theme/nv-runtime.js?v=49c882c686"></script>
-    <script src="_/theme/nv-tools.js?v=365ebeb442"></script>
+    <script src="_/theme/nv-runtime.js?v=ec335efa23"></script>
+    <script src="_/theme/nv-tools.js?v=f95b65afb3"></script>
     <script src="_/theme/nv-readers.js?v=e46cee980e"></script>
-    <script src="_/theme/nv-editor.js?v=709f7dc66e"></script>
-    <script src="_/theme/nv-routes.js?v=792e069d87"></script>
+    <script src="_/theme/nv-editor.js?v=e86f9ddc93"></script>
+    <script src="_/theme/nv-routes.js?v=f22e274c5f"></script>
+    <script src="_/theme/nv-lines.js?v=ad08221b0e"></script>
+    <script src="_/theme/nv-text.js?v=5249685369"></script>
+    <script src="_/theme/nv-release.js?v=b144f0737a"></script>
 package_name: ImgNovella
 runtime_options:
   client_version: '3'

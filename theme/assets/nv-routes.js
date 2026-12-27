@@ -200,6 +200,19 @@
         '<div class="rr-acts">' + (where ? '<button class="ui-btn sm" data-a="bn-open" data-id="' + esc(n.id) + '">' + UI.icon('edit') + 'Open the line</button>' : '') +
         '<button class="ui-btn sm" data-a="bn-done" data-id="' + esc(n.id) + '">' + (n.done ? 'Not done yet' : UI.icon('check') + 'Done') + '</button><button class="ui-btn ghost sm icon" data-a="bn-del" data-id="' + esc(n.id) + '" aria-label="Delete this note">' + UI.icon('trash') + '</button></div></li>';
     }
+    /* one row per tester: where they are, or where they quit */
+    function readsHtml() {
+      var list = B.reads || []; if (!list.length) return '';
+      var D = env.data(), by = {}, n = 0; D.scenes.forEach(function (s) { by[s.id] = s; });
+      var words = NVT.stats(D).lines, quit = {}; void words;
+      list.forEach(function (x) { if (!x.done && by[x.scene]) quit[x.scene] = (quit[x.scene] || 0) + 1; });
+      var worst = Object.keys(quit).sort(function (a, b) { return quit[b] - quit[a]; })[0];
+      return '<section><h3>Where your testers are</h3>' + (worst && quit[worst] > 1 ? '<p class="rr-line"><b>' + quit[worst] + '</b> of ' + list.length + ' stopped in <b>' + esc(by[worst].name) + '</b>.</p>' : '') + '<ul class="rr-list bn-reads">' + list.slice(0, 40).map(function (x) {
+        var s = by[x.scene], end = x.done && by[x.ending]; n++;
+        return '<li><i class="rr-dot" style="background:' + (x.done ? 'var(--c-good)' : 'var(--c-sun)') + '"></i><div class="rr-main"><h4>' + esc(x.name || 'A tester without a name') + '</h4><p>' + (x.done ? '<b>Read to an ending</b>' + (end && end.ending ? ': ' + esc(plain(end.ending.title)) : '') : 'Last seen in <b>' + esc(s ? s.name : 'a scene you deleted') + '</b>') + ', after ' + UI.plural(x.lines, 'line') + ', ' + esc(UI.ago(x.updated)) + '</p>' + (!x.done && x.line ? '<blockquote>' + esc(x.line) + '</blockquote>' : '') + '</div>' +
+          (s && !x.done ? '<div class="rr-acts"><button class="ui-btn sm" data-a="bn-line" data-id="' + esc(x.scene) + '" data-k="' + esc(x.k) + '">' + UI.icon('edit') + 'Open the line</button></div>' : '') + '</li>';
+      }).join('') + '</ul>' + (list.length > 40 ? '<p class="small muted">and ' + (list.length - 40) + ' more.</p>' : '') + '<p class="small muted">Testers are told that their place is kept. Only the place and the name they typed, nothing else about them.</p></section>';
+    }
     function draw() {
       if (gone) return;
       if (!B) { body.innerHTML = '<div class="ui-skel" style="height:220px"></div>'; return; }
@@ -217,7 +230,7 @@
         '<div class="bn-link">' + (B.open ? '<p class="rr-line">The link is open. It was opened <b>' + UI.plural(B.opens, 'time') + '</b>.</p><div class="share-box"><input type="text" readonly aria-label="The beta link" value="' + esc(link()) + '"><button class="ui-btn primary" data-a="bn-copy">' + UI.icon('copy') + 'Copy</button></div>' +
           '<div class="rr-acts"><a class="ui-btn sm" href="#beta/' + esc(B.token) + '">' + UI.icon('play') + 'See what they see</a><button class="ui-btn sm" data-a="bn-new">' + UI.icon('refresh') + 'New link</button><button class="ui-btn sm" data-a="bn-close">Close the link</button></div>'
           : '<button class="ui-btn primary" data-a="bn-openlink">' + UI.icon('link') + (B.token ? 'Open the link again' : 'Make a beta link') + '</button><p class="small muted">Nobody can open your draft until you do this, and you can close it at any moment.</p>') + '</div></header>' +
-        '<form class="bn-ask" data-bn-ask><label class="ui-field"><span>What do you want to know? <em>(your readers see this first, optional)</em></span><textarea name="ask" rows="2" maxlength="400" placeholder="Is the ending too sudden? Where did you want to stop?">' + esc(B.ask) + '</textarea></label><button class="ui-btn sm" type="submit">Save the question</button></form>' +
+        readsHtml() + '<form class="bn-ask" data-bn-ask><label class="ui-field"><span>What do you want to know? <em>(your readers see this first, optional)</em></span><textarea name="ask" rows="2" maxlength="400" placeholder="Is the ending too sudden? Where did you want to stop?">' + esc(B.ask) + '</textarea></label><button class="ui-btn sm" type="submit">Save the question</button></form>' +
         '<div class="bn-bar"><p class="rr-line"><b>' + open.length + '</b> open, ' + (B.notes.length - open.length) + ' done. Your ' + esc(B.limits.label) + ' plan keeps ' + B.limits.beta_notes + ' notes per novel.</p>' + (B.notes.length > open.length ? '<label class="ui-check"><input type="checkbox" data-bn-all' + (showDone ? ' checked' : '') + '> Show finished notes</label>' : '') + '</div>' +
         (list.length ? groups : '<p class="rr-none">' + (B.notes.length ? 'Everything is done.' : B.open ? 'No notes yet. Copy the link and send it to someone who likes stories.' : 'Notes appear here, grouped by scene.') + '</p>') + '</div>';
     }
@@ -237,6 +250,7 @@
           case 'bn-openlink': UI.busy(a, env.save().then(function () { return call('open'); })); return true;
           case 'bn-close': UI.busy(a, call('close')).then(function () { UI.toast('The link is closed'); }); return true;
           case 'bn-new': UI.confirm({ title: 'Make a new link?', text: 'The old link stops working at once. Notes stay.', ok: 'New link' }).then(function (y) { if (y) call('new'); }); return true;
+          case 'bn-line': env.write(id, a.getAttribute('data-k') || null); return true;
           case 'bn-open': if (n) env.write(n.scene, n.k); return true;
           case 'bn-done': if (n) UI.busy(a, UI.api('beta_note_done', id, !n.done)).then(function (r) { n.done = r.note.done; draw(); }); return true;
           case 'bn-del': if (n) UI.confirm({ title: 'Delete this note?', text: 'It is gone for good.', ok: 'Delete', danger: true }).then(function (y) { if (y) UI.api('beta_note_delete', id).then(function () { B.notes = B.notes.filter(function (x) { return x.id !== id; }); draw(); }); }); return true;

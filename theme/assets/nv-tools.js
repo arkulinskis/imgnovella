@@ -112,6 +112,8 @@
         if (x.t === 'say' && !String(x.text || '').trim()) e('warn', 'Line ' + (i + 1) + ' is empty', s, k);
         if ((x.t === 'show' || x.t === 'hide') && !chars[x.char]) e('error', 'Step ' + (i + 1) + ': choose a character', s, k);
         if (x.t === 'show' && chars[x.char] && !(chars[x.char].poses || []).length) e('warn', chars[x.char].name + ' has no pictures yet (Cast tab)', s, k);
+        var by_ = x.pose && chars[x.t === 'say' ? x.who : x.t === 'show' ? x.char : ''];
+        if (by_ && !(by_.poses || []).some(function (p) { return p.name === x.pose; })) e('warn', by_.name + ' has no picture for "' + x.pose + '" (step ' + (i + 1) + '): the first picture shows instead', s, k);
         if (x.t === 'bg' || x.t === 'cg') pic(x.img, s, k, 'Step ' + (i + 1));
         if (x.t === 'bg' && !x.img) e('warn', 'Step ' + (i + 1) + ': choose a background picture', s, k);
         if ((x.t === 'set' || x.t === 'input') && (!x.var || vars.indexOf(x.var) < 0)) e('error', 'Step ' + (i + 1) + ': choose a variable', s, k);
@@ -154,6 +156,62 @@
     }
     if (scenes.length && !scenes.some(function (s) { return s.ending; })) e('warn', 'Your novel has no endings yet. Mark a final scene as an ending to unlock the endings screen.');
     return out;
+  };
+  /* The map's holes, in a word each: {sceneId: [{word, why, tone}]}. R = a fresh report of the test readers, or null.
+     They follow the conditions too, so they find what the plain check can't: doors that never open. */
+  NVT.holes = function (data, items, R) {
+    var out = {};
+    function add(id, word, why, tone) { if (!id) return; var l = out[id] = out[id] || []; if (!l.some(function (h) { return h.word === word; })) l.push({ word: word, why: why, tone: tone || 'bad' }); }
+    var by = {}, into = {};
+    (data.scenes || []).forEach(function (s) { by[s.id] = s; });
+    items.forEach(function (i) {
+      if (!i.scene) return;
+      if (/^Nothing leads here/.test(i.msg)) add(i.scene, 'No way in', 'No choice, jump or "then go to" leads here.');
+      else if (/^Ends the story without/.test(i.msg)) add(i.scene, 'Dead end', 'The story stops here without an ending card.');
+      else if (/^Every choice has a condition/.test(i.msg)) add(i.scene, 'May lock', 'Every choice has a condition. If none is met, the story stops here.', 'warn');
+      else if (i.lvl === 'error' && /doesn't lead anywhere|was deleted|no target/.test(i.msg) && /[Cc]hoice|jump|leads to|points at/.test(i.msg)) add(i.scene, 'Leads nowhere', i.msg + '.');
+      else if (i.lvl === 'error') add(i.scene, 'To fix', i.msg + '.');
+    });
+    if (R) {
+      R.stuck.forEach(function (x) { add(x.scene, 'Readers stuck', 'Test readers came here and every choice was locked.'); });
+      R.stops.forEach(function (x) { add(x.scene, x.loop ? 'Endless loop' : 'Dead end', x.loop ? 'The story runs in circles here without anything to choose.' : 'Test readers came here and the story just stopped.'); });
+      R.unseen.forEach(function (id) { if (!(out[id] || []).some(function (h) { return h.word === 'No way in'; })) add(id, R.sure ? 'Never reached' : 'Not found', R.sure ? 'There is a way on the map, but its conditions are never met. Every possible reading was tried.' : 'None of the 1,000 test readers got here.', R.sure ? 'bad' : 'warn'); });
+      R.never.forEach(function (x) { add(x.scene, 'Hidden choice', 'This choice never shows up: "' + x.text + '".', R.sure ? 'bad' : 'warn'); });
+    }
+    void into; return out;
+  };
+
+  /* A novel as readers may have it (the downloaded game): no notes, only languages that are on, and only the episodes that are
+     out unless o.all. Same rules as public_doc and released_part in server_code/Stories.py. */
+  NVT.forReaders = function (data, o) {
+    var d = JSON.parse(JSON.stringify(data)), eps = d.episodes || [], n = Math.min((d.settings || {}).released || 1, eps.length + 1), by = {};
+    d.scenes.forEach(function (s) { by[s.id] = s; s.note = ''; s.steps = (s.steps || []).map(function (x) { return x.t === 'note' ? { t: 'note', k: x.k } : x; }); });
+    (d.vars || []).forEach(function (v) { v.note = ''; });
+    if (d.assets) Object.keys(d.assets).forEach(function (k) { delete d.assets[k].note; });
+    if (d.langs) d.langs = d.langs.filter(function (g) { return g.on; });
+    delete d.moods;
+    if (eps.length && n <= eps.length && !(o && o.all)) {
+      var shut = {}, seen = {}, todo = [d.start];
+      eps.slice(n - 1).forEach(function (e, i) { shut[e.scene] = n + 1 + i; });
+      while (todo.length) { var id = todo.pop(); if (seen[id] || !by[id]) continue; seen[id] = 1; if (!shut[id]) NVT.targets(by[id]).forEach(function (t) { todo.push(t.to); }); }
+      d.scenes = d.scenes.filter(function (s) { return seen[s.id]; }).map(function (s) { return shut[s.id] ? { id: s.id, name: 'To be continued', x: s.x, y: s.y, note: '', steps: [], choices: [], next: null, ending: null, timer: 0, timeout: null, tbc: shut[s.id] } : s; });
+      var text = JSON.stringify(d.scenes), whole;
+      d.chars = (d.chars || []).filter(function (c) { return text.indexOf('"' + c.id + '"') >= 0; }).map(function (c) {
+        var used = {}; d.scenes.forEach(function (s) { s.steps.forEach(function (x) { if (x.who === c.id || x.char === c.id) used[x.pose] = 1; }); });
+        c.poses = (c.poses || []).filter(function (p, i) { return !i || used[p.name]; }); return c; });
+      d.episodes = eps.slice(0, n - 1); whole = text + JSON.stringify(d.chars) + JSON.stringify(d.settings);
+      (d.langs || []).forEach(function (g) { Object.keys(g.lines).forEach(function (k) { var h = k.split('/'); if (!(k === 'credits' || (h[0] === 'char' ? d.chars.some(function (c) { return c.id === h[1]; }) : h[0] === 'ep' ? d.episodes.some(function (e) { return e.scene === h[1]; }) : seen[h[0]] && !shut[h[0]]))) delete g.lines[k]; }); });
+      if (d.assets) Object.keys(d.assets).forEach(function (k) { if (whole.indexOf('"' + k + '"') < 0) delete d.assets[k]; });
+    }
+    return d;
+  };
+  /* Print a page of its own: always black on white, whatever the app looks like. html must be escaped already. */
+  NVT.printPage = function (title, html) {
+    var f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.title = 'Print'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
+    var d = f.contentDocument; d.open();
+    d.write('<!doctype html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light"><title>' + UI.esc(title) + '</title><style>@page{size:A4;margin:16mm}html,body{margin:0;background:#fff;color:#111;color-scheme:light;font-family:Georgia,"Times New Roman",serif}h1{font-size:20pt;margin:0 0 4mm}</style></head><body><h1>' + UI.esc(title) + '</h1>' + html + '</body></html>'); d.close();
+    NVT.lastPrint = d;
+    setTimeout(function () { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(function () { f.remove(); }, 60000); }, 150);
   };
   NVT.stats = function (data) {
     var words = 0, lines = 0, choices = 0, endings = 0;
@@ -356,7 +414,7 @@
       var title = UI.esc(meta.title || 'My novel');
       var src = NovellaRuntime.toString().replace(/<\/script/gi, '<\\/script');
       var close = '</scr' + 'ipt>';
-      var html = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' +
+      var html = '<!doctype html>\n<html lang="' + (NV.langOf((data.scenes || []).slice(0, 12).map(function (s) { return (s.steps || []).map(function (x) { return x.text || ''; }).join(' '); }).join(' ')) || 'en') + '">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' +
         '<title>' + title + '</title>\n<meta name="description" content="' + UI.esc(meta.blurb || '') + '">\n<meta name="generator" content="ImgNovella">\n' +
         '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n' +
         '<link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Baloo+2:wght@700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">\n' +
